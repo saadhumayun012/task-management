@@ -14,6 +14,7 @@ const task = (id: string, over: Partial<TaskItem> = {}): TaskItem => ({
   list: null,
   stepsDone: 0,
   stepsTotal: 0,
+  hasReminder: false,
   ...over,
 })
 

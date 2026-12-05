@@ -1,12 +1,14 @@
 import { relations } from 'drizzle-orm'
 
 import { users } from './auth'
+import { pushSubscriptions } from './notifications'
 import { lists, reminders, taskSteps, tasks, userSettings } from './tasks'
 
 export const usersRelations = relations(users, ({ many, one }) => ({
   lists: many(lists),
   tasks: many(tasks),
   settings: one(userSettings),
+  pushSubscriptions: many(pushSubscriptions),
 }))
 
 export const listsRelations = relations(lists, ({ one, many }) => ({
@@ -31,4 +33,8 @@ export const remindersRelations = relations(reminders, ({ one }) => ({
 
 export const userSettingsRelations = relations(userSettings, ({ one }) => ({
   user: one(users, { fields: [userSettings.userId], references: [users.id] }),
+}))
+
+export const pushSubscriptionsRelations = relations(pushSubscriptions, ({ one }) => ({
+  user: one(users, { fields: [pushSubscriptions.userId], references: [users.id] }),
 }))

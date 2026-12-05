@@ -2,6 +2,8 @@
 
 import { startTransition, useOptimistic, type ReactNode } from 'react'
 
+import { ReminderWatcher } from '@/features/notifications/components/reminder-watcher'
+import type { ReminderPulse } from '@/features/notifications/types'
 import { cn } from '@/shared/lib/cn'
 import { Toaster } from '@/shared/ui'
 
@@ -12,6 +14,7 @@ import { PillNav } from './pill-nav'
 
 type AppShellProps = {
   navPosition: NavPosition
+  pulse: ReminderPulse
   children: ReactNode
 }
 
@@ -19,7 +22,7 @@ type AppShellProps = {
  * Owns the nav position so a change re-lays out the page instantly
  * (optimistic), while the cookie is saved in the background.
  */
-export function AppShell({ navPosition, children }: AppShellProps) {
+export function AppShell({ navPosition, pulse, children }: AppShellProps) {
   const [position, setOptimisticPosition] = useOptimistic(navPosition)
 
   function changePosition(next: NavPosition) {
@@ -31,7 +34,7 @@ export function AppShell({ navPosition, children }: AppShellProps) {
 
   return (
     <div className="min-h-dvh">
-      <PillNav position={position} onPositionChange={changePosition} />
+      <PillNav position={position} onPositionChange={changePosition} unread={pulse.unread} />
       <main
         className={cn(
           'px-5 pt-10 pb-32 transition-[padding] duration-300 ease-out-soft',
@@ -48,6 +51,7 @@ export function AppShell({ navPosition, children }: AppShellProps) {
         )}
       />
       <GlobalShortcuts />
+      <ReminderWatcher pulse={pulse} />
     </div>
   )
 }

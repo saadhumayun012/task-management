@@ -17,6 +17,20 @@ npm run dev                   # http://localhost:3000 → create your account
 
 After your account exists, set `ALLOW_SIGN_UP=false` in `.env`. This is a single-owner app.
 
+### Reminders and push notifications
+
+Reminders always appear in the in-app inbox (the bell), and open tabs update live. To also get
+**system notifications when the app is closed**, add Web Push keys to `.env`:
+
+```bash
+npx web-push generate-vapid-keys   # → VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY
+```
+
+Then turn on **Alerts on this device** in Notifications. A small dispatcher started from
+`src/instrumentation.ts` checks for due reminders every 15 s, so the app must run as a long-lived
+Node server (`next start`, Docker, a VM) — not serverless. Browsers only allow push on HTTPS or
+`localhost`, so serve the app over HTTPS when other devices on the network use it.
+
 ## Scripts
 
 | Script                      | What it does                                 |
@@ -45,6 +59,7 @@ src/
 ├── features/
 │   ├── auth/                 Session helpers, auth forms, browser client
 │   ├── navigation/           Floating pill nav, movable position (top/bottom/left/right)
+│   ├── notifications/        Inbox, bell, live reminder watcher, Web Push + dispatcher
 │   ├── preferences/          Timezone sync (server needs to know the user's "today")
 │   └── tasks/
 │       ├── components/       Client UI: rows, groups, quick add, tiles
@@ -56,13 +71,14 @@ src/
 ├── shared/
 │   ├── ui/                   Design-system primitives (Button, IconButton, Segmented…)
 │   ├── hooks/                useHotkey, useDismiss
-│   └── lib/                  cn, dates, action results, app events
+│   └── lib/                  cn, dates, action results, toast store
 │
 ├── server/
 │   ├── db/                   Drizzle client + schema (one file per domain)
 │   └── auth/                 Better Auth instance + new-user provisioning
 │
 ├── config/                   Validated env, routes, site metadata
+├── instrumentation.ts        Starts the reminder dispatcher with the server
 └── proxy.ts                  Optimistic auth redirect (Next 16 "middleware")
 ```
 
@@ -79,4 +95,7 @@ src/
   semantic classes (`bg-canvas`, `text-ink-muted`), so dark mode is a token swap.
 - **Dates.** Due date (`date`) and time (`time`) are stored separately, so all-day tasks never
   shift with timezones. "Today" is computed in the user's timezone.
+- **Reminders.** "30 min before" is stored as an offset and follows the due date when it moves;
+  "pick a time" is a fixed moment. Wall-time → instant conversion happens in Postgres, in the
+  timezone from the user's settings.
 - **Pure logic is tested.** Grouping and the quick-add parser have unit tests next to them.

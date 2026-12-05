@@ -3,6 +3,7 @@ import { Suspense, type ReactNode } from 'react'
 import { requireUser } from '@/features/auth/server/session'
 import { AppShell } from '@/features/navigation/components/app-shell'
 import { getNavPosition } from '@/features/navigation/server/get-nav-position'
+import { getReminderPulse } from '@/features/notifications/server/queries'
 import { TimeZoneSync } from '@/features/preferences/components/timezone-sync'
 import { getTimeZone } from '@/features/preferences/server/get-timezone'
 
@@ -21,14 +22,15 @@ export default function AppLayout({ children, modal }: Slots) {
 }
 
 async function ProtectedShell({ children, modal }: Slots) {
-  const [, navPosition, timeZone] = await Promise.all([
+  const [user, navPosition, timeZone] = await Promise.all([
     requireUser(),
     getNavPosition(),
     getTimeZone(),
   ])
+  const pulse = await getReminderPulse(user.id)
 
   return (
-    <AppShell navPosition={navPosition}>
+    <AppShell navPosition={navPosition} pulse={pulse}>
       <TimeZoneSync serverTimeZone={timeZone} />
       {children}
       {modal}

@@ -4,6 +4,7 @@ export const routes = {
   tiles: '/tiles',
   newTask: '/tasks/new',
   task: (id: string) => `/tasks/${id}`,
+  notifications: '/notifications',
   signIn: '/sign-in',
   signUp: '/sign-up',
 } as const

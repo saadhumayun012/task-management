@@ -30,6 +30,8 @@ export type TaskItem = {
   list: ListSummary | null
   stepsDone: number
   stepsTotal: number
+  /** An upcoming reminder is set. */
+  hasReminder: boolean
   /** Client-only: true while the server hasn't confirmed it yet. */
   pending?: boolean
 }
@@ -49,8 +51,9 @@ export type TaskStep = {
 }
 
 /** Everything the task editor shows. */
-export type TaskDetail = Omit<TaskItem, 'stepsDone' | 'stepsTotal' | 'pending'> & {
+export type TaskDetail = Omit<TaskItem, 'stepsDone' | 'stepsTotal' | 'hasReminder' | 'pending'> & {
   notes: string | null
+  reminder: Reminder | null
   steps: TaskStep[]
   postponedCount: number
   createdAt: string
@@ -65,3 +68,10 @@ export type TaskFields = {
   dueDate: IsoDate | null
   dueTime: WallTime | null
 }
+
+/**
+ * When to be reminded. `before` follows the task: move the due date and the
+ * reminder moves with it. `at` is a fixed moment, in the user's wall time.
+ */
+export type Reminder =
+  { kind: 'before'; minutes: number } | { kind: 'at'; date: IsoDate; time: WallTime }

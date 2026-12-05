@@ -1,0 +1,80 @@
+import 'server-only'
+
+import { sql } from 'drizzle-orm'
+
+import type { ListColor } from '@/features/tasks/types'
+import { db } from '@/server/db'
+import { userTimeZone } from '@/server/db/sql'
+
+import type { InboxItem, ReminderPulse } from '../types'
+
+/**
+ * Reminders that matter: this user's, on tasks still open, not cleared.
+ * The inbox reads `remind_at` directly, so it never waits on the push dispatcher.
+ */
+const isLive = (userId: string) => sql`
+  t.user_id = ${userId}
+  and t.deleted_at is null
+  and t.completed_at is null
+  and r.dismissed_at is null`
+
+export async function getInbox(userId: string): Promise<InboxItem[]> {
+  const rows = await db.execute<{
+    id: string
+    task_id: string
+    title: string
+    list_id: string | null
+    list_name: string | null
+    list_color: ListColor | null
+    fired_date: string
+    fired_time: string
+  }>(sql`
+    select r.id, t.id as task_id, t.title,
+           l.id as list_id, l.name as list_name, l.color as list_color,
+           to_char(r.remind_at at time zone ${userTimeZone(userId)}, 'YYYY-MM-DD') as fired_date,
+           to_char(r.remind_at at time zone ${userTimeZone(userId)}, 'HH24:MI') as fired_time
+    from reminder r
+    join task t on t.id = r.task_id
+    left join list l on l.id = t.list_id
+    where ${isLive(userId)} and r.remind_at <= now()
+    order by r.remind_at desc
+    limit 50`)
+
+  return rows.map((row) => ({
+    id: row.id,
+    taskId: row.task_id,
+    title: row.title,
+    list:
+      row.list_id && row.list_name && row.list_color
+        ? { id: row.list_id, name: row.list_name, color: row.list_color }
+        : null,
+    firedDate: row.fired_date,
+    firedTime: row.fired_time,
+  }))
+}
+
+export async function getReminderPulse(userId: string): Promise<ReminderPulse> {
+  const [summary, latest] = await Promise.all([
+    db.execute<{ unread: number; next_at: string | null }>(sql`
+      select count(*) filter (where r.remind_at <= now())::int as unread,
+             min(r.remind_at) filter (where r.remind_at > now()) as next_at
+      from reminder r
+      join task t on t.id = r.task_id
+      where ${isLive(userId)}`),
+    db.execute<{ id: string; task_id: string; title: string }>(sql`
+      select r.id, t.id as task_id, t.title
+      from reminder r
+      join task t on t.id = r.task_id
+      where ${isLive(userId)} and r.remind_at <= now()
+      order by r.remind_at desc
+      limit 1`),
+  ])
+
+  const nextAt = summary[0]?.next_at
+  const last = latest[0]
+  return {
+    unread: summary[0]?.unread ?? 0,
+    nextAt: nextAt ? new Date(nextAt).toISOString() : null,
+    latest: last ? { id: last.id, taskId: last.task_id, title: last.title } : null,
+  }
+}

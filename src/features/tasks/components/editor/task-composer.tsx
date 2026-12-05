@@ -4,14 +4,13 @@ import { X } from 'lucide-react'
 import { useState, useTransition } from 'react'
 
 import { toast } from '@/shared/lib/toast'
-import { Button, IconButton, Kbd } from '@/shared/ui'
+import { Button, IconButton, Kbd, useCloseRoute } from '@/shared/ui'
 
 import { createTask } from '../../server/actions'
-import type { IsoDate, ListSummary, TaskFields } from '../../types'
+import type { IsoDate, ListSummary, Reminder, TaskFields } from '../../types'
 import { NOTES_INPUT_CLASS } from './notes-field'
 import { PropertyPills } from './property-pills'
 import { TITLE_INPUT_CLASS } from './title-field'
-import { useCloseEditor } from './use-close-editor'
 
 type TaskComposerProps = {
   lists: ListSummary[]
@@ -29,17 +28,21 @@ const EMPTY: TaskFields = {
 
 /** Create a task with everything set up front. Title first; the rest is optional. */
 export function TaskComposer({ lists, today }: TaskComposerProps) {
-  const close = useCloseEditor()
+  const close = useCloseRoute()
   const [fields, setFields] = useState<TaskFields>(EMPTY)
+  const [reminder, setReminder] = useState<Reminder | null>(null)
   const [pending, startTransition] = useTransition()
   const canSubmit = fields.title.trim().length > 0 && !pending
 
-  const update = (patch: Partial<TaskFields>) => setFields((current) => ({ ...current, ...patch }))
+  function update(patch: Partial<TaskFields>) {
+    setFields((current) => ({ ...current, ...patch }))
+    if (patch.dueDate === null && reminder?.kind === 'before') setReminder(null)
+  }
 
   function submit() {
     if (!canSubmit) return
     startTransition(async () => {
-      const result = await createTask({ id: crypto.randomUUID(), ...fields })
+      const result = await createTask({ id: crypto.randomUUID(), ...fields, reminder })
       if (!result.ok) {
         toast({ message: result.error, tone: 'danger' })
         return
@@ -83,7 +86,14 @@ export function TaskComposer({ lists, today }: TaskComposerProps) {
         </div>
 
         <div className="flex flex-col gap-5 pl-9">
-          <PropertyPills fields={fields} lists={lists} today={today} onChange={update} />
+          <PropertyPills
+            fields={fields}
+            lists={lists}
+            today={today}
+            onChange={update}
+            reminder={reminder}
+            onReminderChange={setReminder}
+          />
           <textarea
             aria-label="Notes"
             rows={2}

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
 import { routes } from '@/config/routes'
+import { NotificationBell } from '@/features/notifications/components/notification-bell'
 import { cn } from '@/shared/lib/cn'
 
 import { navItems } from '../config'
@@ -14,9 +15,10 @@ import { NavPositionMenu } from './nav-position-menu'
 type PillNavProps = {
   position: NavPosition
   onPositionChange: (position: NavPosition) => void
+  unread: number
 }
 
-export function PillNav({ position, onPositionChange }: PillNavProps) {
+export function PillNav({ position, onPositionChange, unread }: PillNavProps) {
   const pathname = usePathname()
   const vertical = isVertical(position)
   const layout = dockLayout[position]
@@ -62,6 +64,7 @@ export function PillNav({ position, onPositionChange }: PillNavProps) {
           className={cn('mx-1 h-6 w-px bg-line', vertical && 'md:mx-0 md:my-1 md:h-px md:w-6')}
         />
 
+        <NotificationBell unread={unread} />
         <NavPositionMenu position={position} onChange={onPositionChange} />
 
         <Link

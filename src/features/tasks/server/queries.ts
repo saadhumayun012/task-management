@@ -7,6 +7,7 @@ import { db } from '@/server/db'
 import { lists, tasks } from '@/server/db/schema'
 
 import type { ListSummary, TaskDetail, TaskItem } from '../types'
+import { getReminder } from './reminders'
 
 /** Midnight of "today" in the user's timezone, as an absolute instant. */
 const startOfTodayIn = (timeZone: string) =>
@@ -32,6 +33,12 @@ export async function getActiveTasks(userId: string, timeZone: string): Promise<
       recurrence: true,
       completedAt: true,
     },
+    extras: (task) => ({
+      hasReminder: sql<boolean>`exists (
+        select 1 from reminder r
+        where r.task_id = ${task.id} and r.remind_at > now() and r.dismissed_at is null
+      )`.as('has_reminder'),
+    }),
     with: {
       list: { columns: { id: true, name: true, color: true } },
       steps: { columns: { done: true } },
@@ -57,7 +64,23 @@ export async function getLists(userId: string): Promise<ListSummary[]> {
 
 /** One task with everything the editor shows, or `null` if it isn't this user's. */
 export async function getTaskDetail(userId: string, taskId: string): Promise<TaskDetail | null> {
-  const row = await db.query.tasks.findFirst({
+  const [row, reminder] = await Promise.all([
+    findTaskForEditor(userId, taskId),
+    getReminder(userId, taskId),
+  ])
+  if (!row) return null
+
+  return {
+    ...row,
+    reminder,
+    dueTime: toWallTime(row.dueTime),
+    completedAt: row.completedAt?.toISOString() ?? null,
+    createdAt: row.createdAt.toISOString(),
+  }
+}
+
+function findTaskForEditor(userId: string, taskId: string) {
+  return db.query.tasks.findFirst({
     where: and(eq(tasks.id, taskId), eq(tasks.userId, userId), isNull(tasks.deletedAt)),
     columns: {
       id: true,
@@ -79,12 +102,4 @@ export async function getTaskDetail(userId: string, taskId: string): Promise<Tas
       },
     },
   })
-  if (!row) return null
-
-  return {
-    ...row,
-    dueTime: toWallTime(row.dueTime),
-    completedAt: row.completedAt?.toISOString() ?? null,
-    createdAt: row.createdAt.toISOString(),
-  }
 }

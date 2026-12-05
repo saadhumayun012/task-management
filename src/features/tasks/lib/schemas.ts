@@ -11,6 +11,22 @@ const notes = z
   .transform((value) => (value.trim() === '' ? null : value))
   .nullable()
 
+export const reminderSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('before'),
+    minutes: z
+      .int()
+      .min(0)
+      .max(60 * 24 * 30),
+  }),
+  z.object({ kind: z.literal('at'), date: isoDate, time: wallTime }),
+])
+
+export const setReminderSchema = z.object({
+  taskId: z.uuid(),
+  reminder: reminderSchema.nullable(),
+})
+
 export const createTaskSchema = z.object({
   /** Generated on the client so the optimistic row and the saved row share one id. */
   id: z.uuid(),
@@ -20,6 +36,7 @@ export const createTaskSchema = z.object({
   priority: z.enum(PRIORITIES).default('none'),
   dueDate: isoDate.nullable().default(null),
   dueTime: wallTime.nullable().default(null),
+  reminder: reminderSchema.nullable().default(null),
 })
 
 export type CreateTaskInput = z.input<typeof createTaskSchema>

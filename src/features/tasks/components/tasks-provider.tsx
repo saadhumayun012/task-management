@@ -75,6 +75,7 @@ export function TasksProvider({ tasks, lists, today, children }: TasksProviderPr
             list,
             stepsDone: 0,
             stepsTotal: 0,
+            hasReminder: false,
             pending: true,
           },
         })

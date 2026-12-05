@@ -5,16 +5,21 @@ import { Trash2, X } from 'lucide-react'
 import { startTransition, useState } from 'react'
 
 import { toast } from '@/shared/lib/toast'
-import { IconButton, Kbd } from '@/shared/ui'
+import { IconButton, Kbd, useCloseRoute } from '@/shared/ui'
 
-import { deleteTask, restoreTask, setTaskCompleted, updateTask } from '../../server/actions'
-import type { IsoDate, ListSummary, TaskDetail, TaskFields } from '../../types'
+import {
+  deleteTask,
+  restoreTask,
+  setReminder,
+  setTaskCompleted,
+  updateTask,
+} from '../../server/actions'
+import type { IsoDate, ListSummary, Reminder, TaskDetail, TaskFields } from '../../types'
 import { CheckCircle } from '../check-circle'
 import { NotesField } from './notes-field'
 import { PropertyPills } from './property-pills'
 import { StepsField } from './steps-field'
 import { TitleField } from './title-field'
-import { useCloseEditor } from './use-close-editor'
 
 type TaskEditorProps = {
   task: TaskDetail
@@ -31,7 +36,7 @@ const failed = (result: { ok: boolean; error?: string }) => {
  * Save button. Local state leads; the server catches up in the background.
  */
 export function TaskEditor({ task, lists, today }: TaskEditorProps) {
-  const close = useCloseEditor()
+  const close = useCloseRoute()
   const [fields, setFields] = useState<TaskFields>({
     title: task.title,
     notes: task.notes,
@@ -41,10 +46,18 @@ export function TaskEditor({ task, lists, today }: TaskEditorProps) {
     dueTime: task.dueTime,
   })
   const [completed, setCompleted] = useState(Boolean(task.completedAt))
+  const [reminder, setLocalReminder] = useState(task.reminder)
 
   function save(patch: Partial<TaskFields>) {
     setFields((current) => ({ ...current, ...patch }))
+    // The server drops "before due" reminders when the date goes; mirror that here.
+    if (patch.dueDate === null && reminder?.kind === 'before') setLocalReminder(null)
     startTransition(async () => failed(await updateTask({ id: task.id, patch })))
+  }
+
+  function changeReminder(next: Reminder | null) {
+    setLocalReminder(next)
+    startTransition(async () => failed(await setReminder({ taskId: task.id, reminder: next })))
   }
 
   function toggleCompleted() {
@@ -88,7 +101,14 @@ export function TaskEditor({ task, lists, today }: TaskEditorProps) {
         </div>
 
         <div className="flex flex-col gap-5 pl-9">
-          <PropertyPills fields={fields} lists={lists} today={today} onChange={save} />
+          <PropertyPills
+            fields={fields}
+            lists={lists}
+            today={today}
+            onChange={save}
+            reminder={reminder}
+            onReminderChange={changeReminder}
+          />
           <NotesField value={fields.notes} onCommit={(notes) => save({ notes })} />
           <StepsField taskId={task.id} initialSteps={task.steps} />
         </div>

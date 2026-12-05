@@ -122,7 +122,10 @@ export const reminders = pgTable(
     remindAt: timestamp('remind_at', { withTimezone: true }).notNull(),
     /** Kept so "30 min before" follows the task when its due time moves. */
     offsetMinutes: integer('offset_minutes'),
+    /** When the push went out. Null = not pushed yet (the in-app inbox doesn't wait for it). */
     sentAt: timestamp('sent_at', { withTimezone: true }),
+    /** Cleared from the notifications inbox. */
+    dismissedAt: timestamp('dismissed_at', { withTimezone: true }),
     ...timestamps,
   },
   (t) => [

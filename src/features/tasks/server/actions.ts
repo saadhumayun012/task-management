@@ -10,13 +10,16 @@ import { tasks } from '@/server/db/schema'
 
 import {
   createTaskSchema,
-  setTaskCompletedSchema,
   idSchema,
+  setReminderSchema,
+  setTaskCompletedSchema,
   updateTaskSchema,
   type CreateTaskInput,
   type TaskPatch,
 } from '../lib/schemas'
+import type { Reminder } from '../types'
 import { findOwnedTask, ownsList } from './guards'
+import { replaceReminder, syncRelativeReminders } from './reminders'
 
 /** Every view that shows tasks shares the app layout, so one call refreshes them all. */
 const refreshTaskViews = () => revalidatePath('/', 'layout')
@@ -29,21 +32,29 @@ export async function createTask(input: CreateTaskInput): Promise<ActionResult> 
 
   const parsed = createTaskSchema.safeParse(input)
   if (!parsed.success) return fail(firstIssue(parsed.error, 'Invalid task'))
-  const { listId, dueDate, dueTime, ...values } = parsed.data
+  const { listId, dueDate, dueTime, reminder, ...values } = parsed.data
 
   if (listId && !(await ownsList(user.id, listId))) return fail('That list no longer exists')
 
-  await db
-    .insert(tasks)
-    .values({
-      ...values,
-      listId,
-      dueDate,
-      // A time only makes sense on a day.
-      dueTime: dueDate ? dueTime : null,
-      userId: user.id,
-    })
-    .onConflictDoNothing()
+  await db.transaction(async (tx) => {
+    const inserted = await tx
+      .insert(tasks)
+      .values({
+        ...values,
+        listId,
+        dueDate,
+        // A time only makes sense on a day.
+        dueTime: dueDate ? dueTime : null,
+        userId: user.id,
+      })
+      .onConflictDoNothing()
+      .returning({ id: tasks.id })
+
+    // A retried create (same id) must not duplicate the reminder.
+    if (inserted.length > 0 && reminder) {
+      await replaceReminder(tx, user.id, values.id, reminder)
+    }
+  })
 
   refreshTaskViews()
   return ok(undefined)
@@ -72,13 +83,19 @@ export async function updateTask(input: { id: string; patch: TaskPatch }): Promi
     current.dueDate !== null &&
     patch.dueDate > current.dueDate
 
-  await db
-    .update(tasks)
-    .set({
-      ...values,
-      ...(postponed ? { postponedCount: sql`${tasks.postponedCount} + 1` } : {}),
-    })
-    .where(and(eq(tasks.id, id), eq(tasks.userId, user.id)))
+  await db.transaction(async (tx) => {
+    await tx
+      .update(tasks)
+      .set({
+        ...values,
+        ...(postponed ? { postponedCount: sql`${tasks.postponedCount} + 1` } : {}),
+      })
+      .where(and(eq(tasks.id, id), eq(tasks.userId, user.id)))
+
+    if (patch.dueDate !== undefined || patch.dueTime !== undefined) {
+      await syncRelativeReminders(tx, user.id, id)
+    }
+  })
 
   refreshTaskViews()
   return ok(undefined)
@@ -101,6 +118,26 @@ export async function setTaskCompleted(input: {
     .returning({ id: tasks.id })
 
   if (updated.length === 0) return fail('Task not found')
+
+  refreshTaskViews()
+  return ok(undefined)
+}
+
+export async function setReminder(input: {
+  taskId: string
+  reminder: Reminder | null
+}): Promise<ActionResult> {
+  const user = await requireUser()
+
+  const parsed = setReminderSchema.safeParse(input)
+  if (!parsed.success) return fail(firstIssue(parsed.error, 'Invalid reminder'))
+  const { taskId, reminder } = parsed.data
+
+  const task = await findOwnedTask(user.id, taskId)
+  if (!task || task.deletedAt) return fail('Task not found')
+  if (reminder?.kind === 'before' && !task.dueDate) return fail('Set a date first')
+
+  await db.transaction((tx) => replaceReminder(tx, user.id, taskId, reminder))
 
   refreshTaskViews()
   return ok(undefined)

@@ -1,6 +1,6 @@
 'use client'
 
-import { Flag } from 'lucide-react'
+import { Bell, Flag } from 'lucide-react'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
@@ -55,7 +55,7 @@ export function TaskRow({ task, withDate, compact = false }: TaskRowProps) {
           {task.title}
         </span>
 
-        {!compact && meta.length > 0 ? (
+        {!compact && (meta.length > 0 || task.hasReminder) ? (
           <span
             className={cn(
               'flex items-center gap-1.5 text-[12.5px]',
@@ -67,6 +67,9 @@ export function TaskRow({ task, withDate, compact = false }: TaskRowProps) {
             ) : null}
             {task.list ? <ListDot color={task.list.color} /> : null}
             {meta.join(' · ')}
+            {task.hasReminder && !done ? (
+              <Bell className="size-3 text-ink-subtle" aria-label="Reminder set" />
+            ) : null}
           </span>
         ) : null}
       </RowBody>
