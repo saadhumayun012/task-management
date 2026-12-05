@@ -1,10 +1,9 @@
 'use client'
 
 import { CalendarDays, Clock, Flag, Hash, X } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 import { useHotkey } from '@/shared/hooks/use-hotkey'
-import { onAppEvent } from '@/shared/lib/app-events'
 import { cn } from '@/shared/lib/cn'
 import { Kbd } from '@/shared/ui'
 
@@ -26,9 +25,7 @@ export function QuickAdd() {
 
   const parsed = useMemo(() => parseQuickAdd(value, { today, lists }), [value, today, lists])
 
-  const focus = () => inputRef.current?.focus()
-  useHotkey('q', focus)
-  useEffect(() => onAppEvent('compose-task', focus), [])
+  useHotkey('q', () => inputRef.current?.focus())
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -74,7 +71,7 @@ export function QuickAdd() {
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={(event) => event.key === 'Escape' && event.currentTarget.blur()}
           placeholder="New task…"
-          aria-label="New task"
+          aria-label="Quick add a task"
           aria-describedby={hintId}
           autoComplete="off"
           enterKeyHint="done"

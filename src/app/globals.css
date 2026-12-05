@@ -29,6 +29,7 @@
   /* Status */
   --danger: #c92a2a;
   --danger-ring: #e03131;
+  --danger-soft: #ffb4b4; /* readable on ink */
 
   /* List colours */
   --list-gray: #868e96;
@@ -55,6 +56,7 @@
   --color-line-strong: var(--line-strong);
   --color-danger: var(--danger);
   --color-danger-ring: var(--danger-ring);
+  --color-danger-soft: var(--danger-soft);
 
   --color-list-gray: var(--list-gray);
   --color-list-blue: var(--list-blue);

@@ -1,5 +1,10 @@
 'use client'
 
+import { Flag } from 'lucide-react'
+import Link from 'next/link'
+import type { ReactNode } from 'react'
+
+import { routes } from '@/config/routes'
 import { cn } from '@/shared/lib/cn'
 
 import { taskMetaParts } from '../lib/format'
@@ -39,7 +44,7 @@ export function TaskRow({ task, withDate, compact = false }: TaskRowProps) {
         />
       </span>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <RowBody task={task}>
         <span
           className={cn(
             'truncate transition-colors duration-200',
@@ -57,11 +62,30 @@ export function TaskRow({ task, withDate, compact = false }: TaskRowProps) {
               overdue ? 'text-danger' : 'text-ink-muted',
             )}
           >
+            {task.priority === 'high' && !done ? (
+              <Flag className="size-3 text-danger" aria-label="High priority" />
+            ) : null}
             {task.list ? <ListDot color={task.list.color} /> : null}
             {meta.join(' · ')}
           </span>
         ) : null}
-      </div>
+      </RowBody>
     </li>
+  )
+}
+
+const BODY_CLASS = 'flex min-w-0 flex-1 flex-col gap-0.5 outline-none'
+
+/** The clickable part of a row; unsaved (optimistic) rows aren't openable yet. */
+function RowBody({ task, children }: { task: TaskItem; children: ReactNode }) {
+  if (task.pending) return <div className={BODY_CLASS}>{children}</div>
+  return (
+    <Link
+      href={routes.task(task.id)}
+      scroll={false}
+      className={cn(BODY_CLASS, 'cursor-default rounded-sm focus-visible:outline-2')}
+    >
+      {children}
+    </Link>
   )
 }

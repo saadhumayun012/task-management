@@ -41,3 +41,27 @@ export type TaskGroup = {
   tone: 'default' | 'danger' | 'muted'
   tasks: TaskItem[]
 }
+
+export type TaskStep = {
+  id: string
+  title: string
+  done: boolean
+}
+
+/** Everything the task editor shows. */
+export type TaskDetail = Omit<TaskItem, 'stepsDone' | 'stepsTotal' | 'pending'> & {
+  notes: string | null
+  steps: TaskStep[]
+  postponedCount: number
+  createdAt: string
+}
+
+/** The editable fields, as the editor and composer exchange them. */
+export type TaskFields = {
+  title: string
+  notes: string | null
+  listId: string | null
+  priority: Priority
+  dueDate: IsoDate | null
+  dueTime: WallTime | null
+}

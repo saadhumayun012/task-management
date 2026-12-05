@@ -6,15 +6,21 @@ import { getNavPosition } from '@/features/navigation/server/get-nav-position'
 import { TimeZoneSync } from '@/features/preferences/components/timezone-sync'
 import { getTimeZone } from '@/features/preferences/server/get-timezone'
 
-export default function AppLayout({ children }: { children: ReactNode }) {
+type Slots = {
+  children: ReactNode
+  /** Parallel route: task modals render here, over whatever page is open. */
+  modal: ReactNode
+}
+
+export default function AppLayout({ children, modal }: Slots) {
   return (
     <Suspense fallback={<div className="min-h-dvh bg-canvas" />}>
-      <ProtectedShell>{children}</ProtectedShell>
+      <ProtectedShell modal={modal}>{children}</ProtectedShell>
     </Suspense>
   )
 }
 
-async function ProtectedShell({ children }: { children: ReactNode }) {
+async function ProtectedShell({ children, modal }: Slots) {
   const [, navPosition, timeZone] = await Promise.all([
     requireUser(),
     getNavPosition(),
@@ -25,6 +31,7 @@ async function ProtectedShell({ children }: { children: ReactNode }) {
     <AppShell navPosition={navPosition}>
       <TimeZoneSync serverTimeZone={timeZone} />
       {children}
+      {modal}
     </AppShell>
   )
 }

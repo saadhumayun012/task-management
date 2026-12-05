@@ -15,14 +15,20 @@ export function useDismiss(
       if (ref.current && !ref.current.contains(event.target as Node)) onDismiss()
     }
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') onDismiss()
+      if (event.key !== 'Escape') return
+      // Consume it: an Escape that closes a popover must not also close
+      // the dialog underneath it.
+      event.preventDefault()
+      event.stopPropagation()
+      onDismiss()
     }
 
     document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
+    // Capture phase, so this runs before a <dialog> reacts to the key.
+    document.addEventListener('keydown', onKeyDown, true)
     return () => {
       document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('keydown', onKeyDown, true)
     }
   }, [ref, open, onDismiss])
 }

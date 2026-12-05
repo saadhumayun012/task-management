@@ -6,7 +6,7 @@ import { toWallTime } from '@/shared/lib/dates'
 import { db } from '@/server/db'
 import { lists, tasks } from '@/server/db/schema'
 
-import type { ListSummary, TaskItem } from '../types'
+import type { ListSummary, TaskDetail, TaskItem } from '../types'
 
 /** Midnight of "today" in the user's timezone, as an absolute instant. */
 const startOfTodayIn = (timeZone: string) =>
@@ -53,4 +53,38 @@ export async function getLists(userId: string): Promise<ListSummary[]> {
     .from(lists)
     .where(and(eq(lists.userId, userId), isNull(lists.archivedAt)))
     .orderBy(asc(lists.position), asc(lists.createdAt))
+}
+
+/** One task with everything the editor shows, or `null` if it isn't this user's. */
+export async function getTaskDetail(userId: string, taskId: string): Promise<TaskDetail | null> {
+  const row = await db.query.tasks.findFirst({
+    where: and(eq(tasks.id, taskId), eq(tasks.userId, userId), isNull(tasks.deletedAt)),
+    columns: {
+      id: true,
+      title: true,
+      notes: true,
+      priority: true,
+      dueDate: true,
+      dueTime: true,
+      recurrence: true,
+      completedAt: true,
+      postponedCount: true,
+      createdAt: true,
+    },
+    with: {
+      list: { columns: { id: true, name: true, color: true } },
+      steps: {
+        columns: { id: true, title: true, done: true },
+        orderBy: (step, { asc }) => [asc(step.position), asc(step.createdAt)],
+      },
+    },
+  })
+  if (!row) return null
+
+  return {
+    ...row,
+    dueTime: toWallTime(row.dueTime),
+    completedAt: row.completedAt?.toISOString() ?? null,
+    createdAt: row.createdAt.toISOString(),
+  }
 }

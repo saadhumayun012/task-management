@@ -4,9 +4,8 @@ import { Plus } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
-import { emitAppEvent } from '@/shared/lib/app-events'
+import { routes } from '@/config/routes'
 import { cn } from '@/shared/lib/cn'
-import { IconButton } from '@/shared/ui'
 
 import { navItems } from '../config'
 import { dockLayout, isVertical, type NavPosition } from '../lib/nav-position'
@@ -65,13 +64,15 @@ export function PillNav({ position, onPositionChange }: PillNavProps) {
 
         <NavPositionMenu position={position} onChange={onPositionChange} />
 
-        <IconButton
-          label="New task (Q)"
-          variant="solid"
-          onClick={() => emitAppEvent('compose-task')}
+        <Link
+          href={routes.newTask}
+          scroll={false}
+          aria-label="New task"
+          title="New task (N)"
+          className="flex size-10 items-center justify-center rounded-full bg-ink text-ink-inverse transition-colors hover:bg-ink/85"
         >
-          <Plus strokeWidth={2} aria-hidden />
-        </IconButton>
+          <Plus className="size-[18px]" strokeWidth={2} aria-hidden />
+        </Link>
       </nav>
     </div>
   )

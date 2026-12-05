@@ -3,9 +3,11 @@
 import { startTransition, useOptimistic, type ReactNode } from 'react'
 
 import { cn } from '@/shared/lib/cn'
+import { Toaster } from '@/shared/ui'
 
 import { dockLayout, type NavPosition } from '../lib/nav-position'
 import { setNavPosition } from '../server/actions'
+import { GlobalShortcuts } from './global-shortcuts'
 import { PillNav } from './pill-nav'
 
 type AppShellProps = {
@@ -38,6 +40,14 @@ export function AppShell({ navPosition, children }: AppShellProps) {
       >
         {children}
       </main>
+      {/* Sits just above the dock on phones (and when the dock is at the bottom). */}
+      <Toaster
+        className={cn(
+          'bottom-[calc(max(1rem,env(safe-area-inset-bottom))+4.5rem)]',
+          dockLayout[position].toast,
+        )}
+      />
+      <GlobalShortcuts />
     </div>
   )
 }

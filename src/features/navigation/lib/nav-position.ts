@@ -21,25 +21,32 @@ export function isVertical(position: NavPosition) {
  * Layout per position. Phones always get the dock at the bottom (thumb
  * reach, no lost width); the chosen position applies from `md` up.
  */
-export const dockLayout: Record<NavPosition, { dock: string; pill: string; main: string }> = {
+export const dockLayout: Record<
+  NavPosition,
+  { dock: string; pill: string; main: string; toast: string }
+> = {
   top: {
     dock: 'md:top-4 md:bottom-auto',
     pill: '',
     main: 'md:pt-24 md:pb-16',
+    toast: 'md:bottom-8',
   },
   bottom: {
     dock: '',
     pill: '',
     main: 'md:pt-12',
+    toast: '',
   },
   left: {
     dock: 'md:inset-x-auto md:inset-y-0 md:left-4 md:items-center',
     pill: 'md:flex-col',
     main: 'md:pt-12 md:pb-16 md:pl-24',
+    toast: 'md:bottom-8',
   },
   right: {
     dock: 'md:inset-x-auto md:inset-y-0 md:right-4 md:left-auto md:items-center',
     pill: 'md:flex-col',
     main: 'md:pt-12 md:pb-16 md:pr-24',
+    toast: 'md:bottom-8',
   },
 }
