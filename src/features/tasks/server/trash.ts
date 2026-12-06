@@ -1,13 +1,11 @@
 import 'server-only'
 
-import { and, desc, eq, isNotNull, lt, sql } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, sql } from 'drizzle-orm'
 
 import { db } from '@/server/db'
 import { tasks, userSettings } from '@/server/db/schema'
+import { DEFAULT_PREFERENCES } from '@/features/preferences/lib/preferences'
 import { startIntervalJob } from '@/server/jobs/interval-job'
-
-/** Deleted tasks wait this long in Trash before they're gone for good. */
-export const TRASH_RETENTION_DAYS = 30
 
 export type TrashItem = {
   id: string
@@ -35,11 +33,20 @@ export async function getTrashCount(userId: string) {
   return row?.count ?? 0
 }
 
-/** Permanently remove what has sat in Trash past the retention period. */
-async function purgeExpiredTrash() {
-  await db
-    .delete(tasks)
-    .where(lt(tasks.deletedAt, sql`now() - make_interval(days => ${TRASH_RETENTION_DAYS})`))
+/**
+ * Permanently remove what has sat in Trash past each user's chosen period
+ * (Settings → Trash). Users who never changed it get the default.
+ */
+export async function purgeExpiredTrash(userId?: string) {
+  await db.execute(sql`
+    delete from ${tasks} t
+     where t.deleted_at is not null
+       and t.deleted_at < now() - make_interval(days => coalesce(
+         (select s.trash_retention_days from ${userSettings} s where s.user_id = t.user_id),
+         ${DEFAULT_PREFERENCES.trashRetentionDays}
+       ))
+       ${userId ? sql`and t.user_id = ${userId}` : sql``}
+  `)
 }
 
 /**

@@ -3,7 +3,7 @@
 import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 
-import { requireUser } from '@/features/auth/server/session'
+import { requireUnlockedUser } from '@/features/privacy/server/lock'
 import { fail, ok, type ActionResult } from '@/shared/lib/action-result'
 import { db } from '@/server/db'
 import { tasks } from '@/server/db/schema'
@@ -28,7 +28,7 @@ const firstIssue = (error: { issues: { message: string }[] }, fallback: string) 
   error.issues[0]?.message ?? fallback
 
 export async function createTask(input: CreateTaskInput): Promise<ActionResult> {
-  const user = await requireUser()
+  const user = await requireUnlockedUser()
 
   const parsed = createTaskSchema.safeParse(input)
   if (!parsed.success) return fail(firstIssue(parsed.error, 'Invalid task'))
@@ -61,7 +61,7 @@ export async function createTask(input: CreateTaskInput): Promise<ActionResult> 
 }
 
 export async function updateTask(input: { id: string; patch: TaskPatch }): Promise<ActionResult> {
-  const user = await requireUser()
+  const user = await requireUnlockedUser()
 
   const parsed = updateTaskSchema.safeParse(input)
   if (!parsed.success) return fail(firstIssue(parsed.error, 'Invalid change'))
@@ -105,7 +105,7 @@ export async function setTaskCompleted(input: {
   id: string
   completed: boolean
 }): Promise<ActionResult> {
-  const user = await requireUser()
+  const user = await requireUnlockedUser()
 
   const parsed = setTaskCompletedSchema.safeParse(input)
   if (!parsed.success) return fail('Invalid request')
@@ -127,7 +127,7 @@ export async function setReminder(input: {
   taskId: string
   reminder: Reminder | null
 }): Promise<ActionResult> {
-  const user = await requireUser()
+  const user = await requireUnlockedUser()
 
   const parsed = setReminderSchema.safeParse(input)
   if (!parsed.success) return fail(firstIssue(parsed.error, 'Invalid reminder'))
@@ -153,7 +153,7 @@ export async function restoreTask(id: string): Promise<ActionResult> {
 }
 
 async function setDeleted(id: string, deleted: boolean): Promise<ActionResult> {
-  const user = await requireUser()
+  const user = await requireUnlockedUser()
   if (!idSchema.safeParse(id).success) return fail('Invalid request')
 
   const updated = await db
@@ -168,9 +168,9 @@ async function setDeleted(id: string, deleted: boolean): Promise<ActionResult> {
   return ok(undefined)
 }
 
-/** Gone for good: the task, its steps and its reminders (they cascade). */
+/** Gone for good: the task and its reminders (they cascade). */
 export async function deleteTaskForever(id: string): Promise<ActionResult> {
-  const user = await requireUser()
+  const user = await requireUnlockedUser()
   if (!idSchema.safeParse(id).success) return fail('Invalid request')
 
   // Only from Trash: a live task always goes through the soft delete first.
@@ -185,7 +185,7 @@ export async function deleteTaskForever(id: string): Promise<ActionResult> {
 }
 
 export async function emptyTrash(): Promise<ActionResult> {
-  const user = await requireUser()
+  const user = await requireUnlockedUser()
   await db.delete(tasks).where(and(eq(tasks.userId, user.id), isNotNull(tasks.deletedAt)))
   refreshTaskViews()
   return ok(undefined)

@@ -50,6 +50,62 @@
       "when": 1796539271281,
       "tag": "0006_remove_web_push",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796540649402,
+      "tag": "0007_task_views",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796543266823,
+      "tag": "0008_task_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796545442673,
+      "tag": "0009_title_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796545585397,
+      "tag": "0010_trash_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796546039269,
+      "tag": "0011_group_by_priority",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796548622623,
+      "tag": "0012_shield_pin",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796550907346,
+      "tag": "0013_shield_lock",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796554325296,
+      "tag": "0014_tour_seen",
+      "breakpoints": true
     }
   ]
 }

@@ -44,7 +44,9 @@ export const taskColorEnum = pgEnum('task_color', [
 
 export const timeFormatEnum = pgEnum('time_format', ['12h', '24h'])
 
-export const groupByEnum = pgEnum('group_by', ['day', 'week', 'month'])
+export const groupByEnum = pgEnum('group_by', ['day', 'week', 'month', 'none', 'list', 'priority'])
+
+export const taskLayoutEnum = pgEnum('task_layout', ['list', 'grid'])
 
 /* ───────────────────────── Lists ───────────────────────── */
 
@@ -105,22 +107,9 @@ export const tasks = pgTable(
       .on(t.userId, t.dueDate)
       .where(sql`${t.completedAt} is null and ${t.deletedAt} is null`),
     index('task_list_id_idx').on(t.listId),
+    // Search: "title contains …" (ilike '%word%') stays on an index (pg_trgm).
+    index('task_title_trgm_idx').using('gin', t.title.op('gin_trgm_ops')),
   ],
-)
-
-export const taskSteps = pgTable(
-  'task_step',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    taskId: uuid('task_id')
-      .notNull()
-      .references(() => tasks.id, { onDelete: 'cascade' }),
-    title: text('title').notNull(),
-    done: boolean('done').notNull().default(false),
-    position: doublePrecision('position').notNull().default(0),
-    ...timestamps,
-  },
-  (t) => [index('task_step_task_id_idx').on(t.taskId)],
 )
 
 /* ───────────────────────── Reminders ───────────────────────── */
@@ -163,12 +152,30 @@ export const userSettings = pgTable('user_settings', {
   /** 0 = Sunday … 6 = Saturday */
   weekStartsOn: integer('week_starts_on').notNull().default(1),
   groupBy: groupByEnum('group_by').notNull().default('day'),
+  /** How the task page opens: rows or cards. */
+  defaultLayout: taskLayoutEnum('default_layout').notNull().default('list'),
   timeFormat: timeFormatEnum('time_format').notNull().default('12h'),
   /** Where new tasks go when no list is chosen. Null = Inbox. */
   defaultListId: uuid('default_list_id').references(() => lists.id, { onDelete: 'set null' }),
   /** Completed tasks move to Trash after this many days. Null = keep forever. */
   autoDeleteDays: integer('auto_delete_days'),
+  /** Deleted tasks are removed for good after this many days in Trash. */
+  trashRetentionDays: integer('trash_retention_days').notNull().default(15),
   /** When all-day tasks remind you, and when "tomorrow morning" snoozes end. */
   morningTime: time('morning_time').notNull().default('09:00'),
+  /** Task details hidden from rows and cards (see TASK_DETAILS). */
+  hiddenTaskDetails: text('hidden_task_details')
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  /** The shield's PIN, hashed. Null = the shield opens with a click. */
+  shieldPinHash: text('shield_pin_hash'),
+  /** "Forgot PIN" removed it: Settings asks whether to set a new one. */
+  shieldPinReset: boolean('shield_pin_reset').notNull().default(false),
+  /** Wrong PINs in a row; too many and the next try waits until shieldRetryAt. */
+  shieldFailedTries: integer('shield_failed_tries').notNull().default(0),
+  shieldRetryAt: timestamp('shield_retry_at', { withTimezone: true }),
+  /** The welcome tour ran (finished or closed). Settings can start it again. */
+  tourSeen: boolean('tour_seen').notNull().default(false),
   ...timestamps,
 })

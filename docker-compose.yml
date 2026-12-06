@@ -7,7 +7,8 @@ services:
       POSTGRES_PASSWORD: tasks
       POSTGRES_DB: tasks
     ports:
-      - '5433:5432'
+      # This computer only: other devices on the network can't reach the database.
+      - '127.0.0.1:5433:5432'
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:

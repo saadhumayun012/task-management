@@ -19,7 +19,6 @@ import { CheckCircle } from '../check-circle'
 import { NotesField } from './notes-field'
 import { ColorPicker } from './color-picker'
 import { PropertyPills } from './property-pills'
-import { StepsField } from './steps-field'
 import { TitleField } from './title-field'
 
 type TaskEditorProps = {
@@ -115,7 +114,6 @@ export function TaskEditor({ task, lists, today }: TaskEditorProps) {
             onReminderChange={changeReminder}
           />
           <NotesField value={fields.notes} onCommit={(notes) => save({ notes })} />
-          <StepsField taskId={task.id} initialSteps={task.steps} />
         </div>
       </div>
 

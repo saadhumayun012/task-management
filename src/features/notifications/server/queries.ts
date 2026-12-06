@@ -55,8 +55,16 @@ export async function getInbox(userId: string): Promise<InboxItem[]> {
 
 /** How far back an opening tab looks for reminders it hasn't told you about. */
 const FIRED_LOOKBACK = '7 days'
+/**
+ * Behind a sealed shield: only what's ringing right now (the watcher's ring
+ * window), which shows on screen anyway. Older ones would reveal titles.
+ */
+const SEALED_LOOKBACK = '10 minutes'
 
-export async function getReminderPulse(userId: string): Promise<ReminderPulse> {
+export async function getReminderPulse(
+  userId: string,
+  { sealed = false } = {},
+): Promise<ReminderPulse> {
   const [summary, latest] = await Promise.all([
     db.execute<{ unread: number; next_at: string | null }>(sql`
       select count(*) filter (where r.remind_at <= now())::int as unread,
@@ -79,7 +87,7 @@ export async function getReminderPulse(userId: string): Promise<ReminderPulse> {
       left join list l on l.id = t.list_id
       where ${isLive(userId)}
         and r.remind_at <= now()
-        and r.remind_at > now() - ${FIRED_LOOKBACK}::interval
+        and r.remind_at > now() - ${sealed ? SEALED_LOOKBACK : FIRED_LOOKBACK}::interval
       order by r.remind_at desc
       limit 20`),
   ])

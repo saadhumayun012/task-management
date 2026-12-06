@@ -67,17 +67,3 @@ export const setTaskCompletedSchema = z.object({
   id: z.uuid(),
   completed: z.boolean(),
 })
-
-export const addStepSchema = z.object({
-  id: z.uuid(),
-  taskId: z.uuid(),
-  title: z.string().trim().min(1).max(500),
-})
-
-export const updateStepSchema = z.object({
-  id: z.uuid(),
-  patch: z
-    .object({ title: z.string().trim().min(1).max(500), done: z.boolean() })
-    .partial()
-    .refine((patch) => Object.keys(patch).length > 0, 'Nothing to update'),
-})

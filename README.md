@@ -61,11 +61,13 @@ src/
 │   ├── lists/                Create, rename, recolour and delete lists
 │   ├── settings/             The Settings modal (sections compose other features' controls)
 │   ├── preferences/          Account preferences, theme, timezone sync
+│   ├── privacy/              The shield: hide the screen, with an optional PIN
+│   ├── search/               Title search: /api/search route + search modal
 │   └── tasks/
-│       ├── components/       Client UI: rows, groups, tiles, trash
+│       ├── components/       Client UI: rows, cards, view toolbar, trash
 │       ├── screens/          Server components that load data and lay out a page
 │       ├── server/           queries.ts (reads) · actions.ts (mutations) — server-only
-│       ├── lib/              Pure logic: grouping, natural-language parser, schemas
+│       ├── lib/              Pure logic: grouping, view state and filters, schemas
 │       └── types.ts
 │
 ├── shared/
@@ -99,9 +101,13 @@ src/
   fixed moments; only "At due time" is stored as an offset, so it follows the task when it moves. Wall-time → instant conversion happens in Postgres, in the
   timezone from the user's settings.
 - **Deleting.** Delete is a soft delete into Trash (restore or delete forever). An hourly job moves
-  completed tasks to Trash after the user's chosen period and purges Trash after 30 days.
+  completed tasks to Trash after the user's chosen period and empties Trash after the user's
+  chosen number of days (15 by default; Settings → Trash).
 - **Two kinds of settings.** Account preferences (week start, time format, default list,
   morning time, auto-delete) live in `user_settings`, so background jobs use them too. Device choices
   (theme, nav position) live in cookies, so a phone and a desktop can differ. The theme is applied
   by a tiny inline script before first paint, so there is no flash.
-- **Pure logic is tested.** Grouping and reminder presets have unit tests next to them.
+- **One task page, described by its URL.** List or grid, grouping (none, day, week, month, list)
+  and filters (list, priority) all live in the query string, e.g. `/?view=grid&group=list&priority=high`.
+  Back/forward and bookmarks just work; Settings only supplies the defaults.
+- **Pure logic is tested.** Grouping, view state and reminder presets have unit tests next to them.

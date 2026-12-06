@@ -1,13 +1,15 @@
 import 'server-only'
 
-import { and, asc, eq, gte, isNull, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm'
 
 import { toWallTime } from '@/shared/lib/dates'
 import { db } from '@/server/db'
 import { lists, tasks } from '@/server/db/schema'
 
-import type { ListSummary, TaskDetail, TaskItem } from '../types'
+import type { IsoDate, ListSummary, TaskDetail, TaskItem, WallTime } from '../types'
 import { getReminder } from './reminders'
+
+const NOTES_PREVIEW = 240
 
 /** Midnight of "today" in the user's timezone, as an absolute instant. */
 const startOfTodayIn = (timeZone: string) =>
@@ -18,12 +20,37 @@ const startOfTodayIn = (timeZone: string) =>
  * the ones finished today (they stay visible, struck through, until midnight).
  */
 export async function getActiveTasks(userId: string, timeZone: string): Promise<TaskItem[]> {
-  const rows = await db.query.tasks.findMany({
-    where: and(
+  return findTaskItems(
+    timeZone,
+    and(
       eq(tasks.userId, userId),
       isNull(tasks.deletedAt),
       or(isNull(tasks.completedAt), gte(tasks.completedAt, startOfTodayIn(timeZone))),
     ),
+  )
+}
+
+/** Completed tasks from every day (the "Done" filter), most recent first. */
+export async function getCompletedTasks(userId: string, timeZone: string): Promise<TaskItem[]> {
+  return findTaskItems(
+    timeZone,
+    and(eq(tasks.userId, userId), isNull(tasks.deletedAt), isNotNull(tasks.completedAt)),
+    { orderBy: desc(tasks.completedAt), limit: COMPLETED_LIMIT },
+  )
+}
+
+/** Plenty for looking back; older ones are still found by search. */
+const COMPLETED_LIMIT = 500
+
+async function findTaskItems(
+  timeZone: string,
+  where: SQL | undefined,
+  { orderBy, limit }: { orderBy?: SQL; limit?: number } = {},
+): Promise<TaskItem[]> {
+  const rows = await db.query.tasks.findMany({
+    where,
+    orderBy,
+    limit,
     columns: {
       id: true,
       title: true,
@@ -35,23 +62,30 @@ export async function getActiveTasks(userId: string, timeZone: string): Promise<
       completedAt: true,
     },
     extras: (task) => ({
-      hasReminder: sql<boolean>`exists (
-        select 1 from reminder r
+      // Local wall time, so server and browser render the same text.
+      remindAt: sql<string | null>`(
+        select to_char(min(r.remind_at) at time zone ${timeZone}, 'YYYY-MM-DD"T"HH24:MI')
+        from reminder r
         where r.task_id = ${task.id} and r.remind_at > now() and r.dismissed_at is null
-      )`.as('has_reminder'),
+      )`.as('remind_at'),
+      // Enough for a two-line preview; the editor loads the rest.
+      completedOn: sql<
+        string | null
+      >`to_char(${task.completedAt} at time zone ${timeZone}, 'YYYY-MM-DD')`.as('completed_on'),
+      notes: sql<string | null>`nullif(left(btrim(${task.notes}), ${NOTES_PREVIEW}), '')`.as(
+        'notes_preview',
+      ),
     }),
     with: {
       list: { columns: { id: true, name: true, color: true } },
-      steps: { columns: { done: true } },
     },
   })
 
-  return rows.map(({ steps, completedAt, dueTime, ...row }) => ({
+  return rows.map(({ completedAt, dueTime, remindAt, ...row }) => ({
     ...row,
     dueTime: toWallTime(dueTime),
     completedAt: completedAt?.toISOString() ?? null,
-    stepsTotal: steps.length,
-    stepsDone: steps.filter((step) => step.done).length,
+    remindAt: remindAt ? splitWallMoment(remindAt) : null,
   }))
 }
 
@@ -98,10 +132,11 @@ function findTaskForEditor(userId: string, taskId: string) {
     },
     with: {
       list: { columns: { id: true, name: true, color: true } },
-      steps: {
-        columns: { id: true, title: true, done: true },
-        orderBy: (step, { asc }) => [asc(step.position), asc(step.createdAt)],
-      },
     },
   })
+}
+
+function splitWallMoment(value: string) {
+  const [date, time] = value.split('T') as [IsoDate, WallTime]
+  return { date, time }
 }

@@ -6,6 +6,10 @@ import { publicRoutes, routes } from '@/config/routes'
 /**
  * Optimistic gate: only checks that a session cookie exists, so it stays
  * fast. The authoritative check is `requireUser()` on the server.
+ *
+ * It never sends a cookie-holder away from sign-in: the cookie may be stale
+ * (session expired or removed), and the app would send them right back.
+ * The sign-in pages check the real session instead (RedirectIfSignedIn).
  */
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
@@ -14,9 +18,6 @@ export function proxy(request: NextRequest) {
 
   if (!hasSession && !isPublic) {
     return NextResponse.redirect(new URL(routes.signIn, request.url))
-  }
-  if (hasSession && isPublic) {
-    return NextResponse.redirect(new URL(routes.home, request.url))
   }
   return NextResponse.next()
 }

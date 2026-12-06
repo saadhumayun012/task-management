@@ -1,0 +1,1 @@
+ALTER TABLE "user_settings" ADD COLUMN "trash_retention_days" integer DEFAULT 15 NOT NULL;

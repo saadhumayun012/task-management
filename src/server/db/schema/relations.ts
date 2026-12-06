@@ -1,7 +1,7 @@
 import { relations } from 'drizzle-orm'
 
 import { users } from './auth'
-import { lists, reminders, taskSteps, tasks, userSettings } from './tasks'
+import { lists, reminders, tasks, userSettings } from './tasks'
 
 export const usersRelations = relations(users, ({ many, one }) => ({
   lists: many(lists),
@@ -17,12 +17,7 @@ export const listsRelations = relations(lists, ({ one, many }) => ({
 export const tasksRelations = relations(tasks, ({ one, many }) => ({
   user: one(users, { fields: [tasks.userId], references: [users.id] }),
   list: one(lists, { fields: [tasks.listId], references: [lists.id] }),
-  steps: many(taskSteps),
   reminders: many(reminders),
-}))
-
-export const taskStepsRelations = relations(taskSteps, ({ one }) => ({
-  task: one(tasks, { fields: [taskSteps.taskId], references: [tasks.id] }),
 }))
 
 export const remindersRelations = relations(reminders, ({ one }) => ({

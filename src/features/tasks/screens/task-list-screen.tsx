@@ -1,52 +1,49 @@
 import { format, parseISO } from 'date-fns'
 
-import { routes } from '@/config/routes'
-import { Segmented } from '@/shared/ui'
-
-import { TaskGroups } from '../components/task-groups'
+import { TaskViewPage } from '../components/task-view'
 import { TasksProvider } from '../components/tasks-provider'
+import { parseTaskView } from '../lib/task-view'
 import { loadTaskScreenData } from '../server/load-tasks'
-import { GROUP_MODES, type GroupMode } from '../types'
-
-const GROUP_ITEMS = [
-  { value: 'day', label: 'Day', href: `${routes.home}?group=day` },
-  { value: 'week', label: 'Week', href: `${routes.home}?group=week` },
-  { value: 'month', label: 'Month', href: `${routes.home}?group=month` },
-] as const
-
-/** The URL wins (so a view can be linked); otherwise the default from Settings. */
-function parseGroupMode(value: string | string[] | undefined, fallback: GroupMode): GroupMode {
-  return GROUP_MODES.includes(value as GroupMode) ? (value as GroupMode) : fallback
-}
 
 type TaskListScreenProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
+/** The one task page: list or grid, grouped and filtered as the URL says. */
 export async function TaskListScreen({ searchParams }: TaskListScreenProps) {
-  const [{ group }, data] = await Promise.all([searchParams, loadTaskScreenData()])
-  const mode = parseGroupMode(group, data.preferences.groupBy)
+  const params = await searchParams
+  const data = await loadTaskScreenData({ done: params.status === 'done' })
+  if (!data) return null // the shield is sealed
+  // The URL wins (so a view can be linked); otherwise the defaults from Settings.
+  const view = parseTaskView(params, {
+    layout: data.preferences.defaultLayout,
+    group: data.preferences.groupBy,
+  })
 
   return (
     <TasksProvider tasks={data.tasks} lists={data.lists} today={data.today}>
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1.5">
-          <p className="text-[13px] text-ink-muted">
-            {format(parseISO(data.today), 'EEEE, d MMMM')}
-          </p>
-          <h1 className="text-[32px] leading-none font-semibold tracking-[-0.02em]">Tasks</h1>
-        </div>
-        <Segmented label="Group by" items={GROUP_ITEMS} value={mode} />
-      </header>
-
-      <TaskGroups mode={mode} />
+      <TaskViewPage
+        view={view}
+        heading={
+          <div className="flex flex-col gap-1.5">
+            <p className="text-[13px] text-ink-muted">
+              {format(parseISO(data.today), 'EEEE, d MMMM')}
+            </p>
+            <h1 className="text-[32px] leading-none font-semibold tracking-[-0.02em]">Tasks</h1>
+          </div>
+        }
+      />
     </TasksProvider>
   )
 }
 
 export function TaskListSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading tasks" className="flex animate-pulse flex-col gap-9">
+    <div
+      aria-busy="true"
+      aria-label="Loading tasks"
+      className="mx-auto flex w-full max-w-[680px] animate-pulse flex-col gap-9"
+    >
       <div className="flex flex-col gap-2.5">
         <div className="h-3.5 w-36 rounded bg-sunken" />
         <div className="h-8 w-28 rounded-lg bg-sunken" />

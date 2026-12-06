@@ -1,49 +1,48 @@
 'use client'
 
 import { BellRing } from 'lucide-react'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 
+import { toast } from '@/shared/lib/toast'
 import { Switch } from '@/shared/ui'
 
 import { alarmSettingsStore, setAlarmSettings } from '../lib/alarm-settings'
-import { desktopNotificationsSupported } from '../lib/desktop-notification'
+import {
+  notificationAccessStore,
+  requestNotificationAccess,
+  showTestNotification,
+  type NotificationAccess,
+} from '../lib/desktop-notification'
 
-type Permission = NotificationPermission | 'unsupported'
-
-const HINTS: Record<Permission, string> = {
-  granted: 'While the app is open in a tab',
-  default: 'While the app is open in a tab',
+const HINTS: Record<NotificationAccess, string> = {
+  granted: 'Like a chat app: while the app is open in a tab',
+  default: 'Like a chat app: while the app is open in a tab',
   denied: 'Blocked — allow notifications from the lock icon in the address bar',
   unsupported: 'This browser can’t show them',
 }
 
-/** Desktop notifications from the open tab. No push service, nothing in the background. */
+/** System notifications from the open tab. No push service, nothing in the background. */
 export function DesktopNotificationsRow() {
   const { notify } = useSyncExternalStore(
     alarmSettingsStore.subscribe,
     alarmSettingsStore.getSnapshot,
     alarmSettingsStore.getServerSnapshot,
   )
-  const [permission, setPermission] = useState<Permission>('default')
-
-  useEffect(() => {
-    // Read after mount: the server has no idea what this browser allows.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncing with a browser API
-    setPermission(desktopNotificationsSupported() ? Notification.permission : 'unsupported')
-  }, [])
+  const access = useSyncExternalStore(
+    notificationAccessStore.subscribe,
+    notificationAccessStore.getSnapshot,
+    notificationAccessStore.getServerSnapshot,
+  )
 
   async function toggle(next: boolean) {
     if (!next) return setAlarmSettings({ notify: false })
-    const result =
-      Notification.permission === 'default'
-        ? await Notification.requestPermission()
-        : Notification.permission
-    setPermission(result)
+    const result = access === 'granted' ? access : await requestNotificationAccess()
     setAlarmSettings({ notify: result === 'granted' })
+    if (result === 'granted') showTestNotification()
   }
 
-  const on = notify && permission === 'granted'
-  const blocked = permission === 'denied' || permission === 'unsupported'
+  const on = notify && access === 'granted'
+  const blocked = access === 'denied' || access === 'unsupported'
 
   return (
     <div className="mb-3 flex items-center gap-3 rounded-2xl bg-sunken/70 px-4 py-3">
@@ -51,9 +50,22 @@ export function DesktopNotificationsRow() {
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="text-sm text-ink">Desktop notifications</span>
         <span className={blocked ? 'text-xs text-danger' : 'text-xs text-ink-muted'}>
-          {HINTS[permission]}
+          {HINTS[access]}
         </span>
       </div>
+      {on ? (
+        <button
+          type="button"
+          onClick={() => {
+            if (!showTestNotification()) {
+              toast({ message: 'Couldn’t show a notification', tone: 'danger' })
+            }
+          }}
+          className="h-8 cursor-pointer rounded-full px-3 text-[13px] font-medium text-ink-muted transition-colors hover:bg-line hover:text-ink"
+        >
+          Test
+        </button>
+      ) : null}
       <Switch
         aria-label="Desktop notifications"
         checked={on}

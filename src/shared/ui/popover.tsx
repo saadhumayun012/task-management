@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 import { useDismiss } from '@/shared/hooks/use-dismiss'
 import { cn } from '@/shared/lib/cn'
@@ -26,10 +26,33 @@ type PopoverProps = {
 export function Popover({ trigger, children, label, align = 'start', className }: PopoverProps) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
   const panelId = useId()
   const close = useCallback(() => setOpen(false), [])
 
   useDismiss(rootRef, open, close)
+
+  // On a phone a menu can be wider than the room beside its button: slide it
+  // sideways so it stays on screen (and inside the open modal).
+  useLayoutEffect(() => {
+    const panel = panelRef.current
+    if (!open || !panel) return
+    const place = () => {
+      panel.style.translate = ''
+      const rect = panel.getBoundingClientRect()
+      const frame = panel.closest('dialog')?.getBoundingClientRect()
+      const width = document.documentElement.clientWidth
+      const min = Math.max(0, frame?.left ?? 0) + EDGE
+      const max = Math.min(width, frame?.right ?? width) - EDGE
+      let shift = 0
+      if (rect.right > max) shift = max - rect.right
+      if (rect.left + shift < min) shift = min - rect.left
+      if (shift) panel.style.translate = `${Math.round(shift)}px 0`
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [open])
 
   return (
     <div ref={rootRef} className="relative">
@@ -44,11 +67,12 @@ export function Popover({ trigger, children, label, align = 'start', className }
       )}
       {open ? (
         <div
+          ref={panelRef}
           id={panelId}
           role="dialog"
           aria-label={label}
           className={cn(
-            'absolute top-full z-50 mt-2 animate-pop-in rounded-2xl border border-line bg-surface p-2 shadow-pop',
+            'absolute top-full z-50 mt-2 max-w-[calc(100vw-24px)] animate-pop-in rounded-2xl border border-line bg-surface p-2 shadow-pop',
             align === 'start' ? 'left-0' : 'right-0',
             className,
           )}
@@ -59,6 +83,9 @@ export function Popover({ trigger, children, label, align = 'start', className }
     </div>
   )
 }
+
+/** Space kept between a menu and the screen (or modal) edge, in px. */
+const EDGE = 12
 
 type MenuItemProps = {
   selected?: boolean

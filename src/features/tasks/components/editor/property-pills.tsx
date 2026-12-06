@@ -33,9 +33,9 @@ export function PropertyPills({
         today={today}
         onChange={onReminderChange}
       />
-      <DatePill date={fields.dueDate} time={fields.dueTime} today={today} onChange={onChange} />
       <ListPill listId={fields.listId} lists={lists} onChange={(listId) => onChange({ listId })} />
       <PriorityPill priority={fields.priority} onChange={(priority) => onChange({ priority })} />
+      <DatePill date={fields.dueDate} time={fields.dueTime} today={today} onChange={onChange} />
     </div>
   )
 }

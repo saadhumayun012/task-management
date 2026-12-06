@@ -7,10 +7,9 @@ export const metadata: Metadata = { title: 'Tasks' }
 
 export default function TasksPage({ searchParams }: PageProps<'/'>) {
   return (
-    <div className="mx-auto flex w-full max-w-[680px] flex-col gap-9">
-      <Suspense fallback={<TaskListSkeleton />}>
-        <TaskListScreen searchParams={searchParams} />
-      </Suspense>
-    </div>
+    // Width follows the layout (rows vs. a grid of cards), so the screen sets it.
+    <Suspense fallback={<TaskListSkeleton />}>
+      <TaskListScreen searchParams={searchParams} />
+    </Suspense>
   )
 }

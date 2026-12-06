@@ -1,6 +1,7 @@
 'use client'
 
-import { LogOut, Monitor, Moon, Play, Square, Sun } from 'lucide-react'
+import { ChevronsUpDown, Eye, EyeOff, LogOut, Monitor, Moon, Play, Square, Sun } from 'lucide-react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
@@ -29,10 +30,16 @@ import {
 } from '@/features/preferences/lib/theme'
 import { ListDot } from '@/features/tasks/components/list-dot'
 import { formatTime } from '@/features/tasks/lib/format'
-import type { GroupMode } from '@/features/tasks/types'
-import { Button, ChoiceGroup, SelectMenu } from '@/shared/ui'
+import { useTour } from '@/features/tour/components/tour-provider'
+import {
+  TASK_DETAILS,
+  type GroupMode,
+  type TaskDetailKey,
+  type TaskLayout,
+} from '@/features/tasks/types'
+import { Button, ChoiceGroup, Popover, SelectMenu, TimePicker } from '@/shared/ui'
 
-import { AutoDeleteRow } from './auto-delete-row'
+import { AutoDeleteRow, TrashRetentionRow } from './retention-rows'
 import { SettingRow } from './setting-row'
 import { usePreferenceEditor } from './use-preference-editor'
 
@@ -42,10 +49,18 @@ const WEEK_OPTIONS: { value: WeekStart; label: string }[] = [
   { value: 6, label: 'Sat' },
 ]
 
-const VIEW_OPTIONS: { value: GroupMode; label: string }[] = [
+const GROUP_OPTIONS: { value: GroupMode; label: string }[] = [
+  { value: 'none', label: 'No grouping' },
   { value: 'day', label: 'Day' },
   { value: 'week', label: 'Week' },
   { value: 'month', label: 'Month' },
+  { value: 'list', label: 'List' },
+  { value: 'priority', label: 'Priority' },
+]
+
+const LAYOUT_OPTIONS: { value: TaskLayout; label: string }[] = [
+  { value: 'list', label: 'List' },
+  { value: 'grid', label: 'Grid' },
 ]
 
 export function GeneralSection({ lists }: { lists: ListWithCount[] }) {
@@ -61,20 +76,28 @@ export function GeneralSection({ lists }: { lists: ListWithCount[] }) {
           onChange={(weekStartsOn) => update({ weekStartsOn })}
         />
       </SettingRow>
-      <SettingRow label="Group tasks by" hint="How the task list opens">
+      <SettingRow label="Default layout" hint="How the task page opens">
         <ChoiceGroup
+          label="Default layout"
+          options={LAYOUT_OPTIONS}
+          value={prefs.defaultLayout}
+          onChange={(defaultLayout) => update({ defaultLayout })}
+        />
+      </SettingRow>
+      <SettingRow label="Group tasks by" hint="Until you pick another on the page">
+        <SelectMenu
           label="Group tasks by"
-          options={VIEW_OPTIONS}
           value={prefs.groupBy}
           onChange={(groupBy) => update({ groupBy })}
+          options={GROUP_OPTIONS}
         />
       </SettingRow>
       <SettingRow label="Time format">
         <ChoiceGroup
           label="Time format"
           options={[
-            { value: '12h', label: '1:30 PM' },
-            { value: '24h', label: '13:30' },
+            { value: '12h', label: '12-hour' },
+            { value: '24h', label: '24-hour' },
           ]}
           value={prefs.timeFormat}
           onChange={(timeFormat) => update({ timeFormat })}
@@ -95,8 +118,21 @@ export function GeneralSection({ lists }: { lists: ListWithCount[] }) {
           ]}
         />
       </SettingRow>
-      <AutoDeleteRow />
+      <TourRow />
     </div>
+  )
+}
+
+/** Runs the welcome tour again, on the task page. */
+function TourRow() {
+  const tour = useTour()
+
+  return (
+    <SettingRow label="Tour" hint="A quick walk through the buttons">
+      <Button variant="secondary" size="sm" onClick={tour.start}>
+        Start tour
+      </Button>
+    </SettingRow>
   )
 }
 
@@ -135,13 +171,55 @@ export function AppearanceSection() {
       <SettingRow label="Navigation" hint="This device · phones keep it at the bottom">
         <NavPositionPicker />
       </SettingRow>
+      <TaskDetailsRow />
     </div>
+  )
+}
+
+const TASK_DETAIL_LABELS: Record<TaskDetailKey, string> = {
+  list: 'List',
+  date: 'Due date',
+  priority: 'Priority',
+  reminder: 'Reminder',
+  notes: 'Notes',
+}
+
+/** Which details show under a task's title, in rows and cards. */
+function TaskDetailsRow() {
+  const [prefs, update] = usePreferenceEditor()
+  const hidden = prefs.hiddenTaskDetails
+
+  return (
+    <SettingRow label="Show on tasks" hint="Details under each task's title">
+      <div role="group" aria-label="Show on tasks" className="flex flex-wrap gap-1.5">
+        {TASK_DETAILS.map((key) => {
+          const visible = !hidden.includes(key)
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={visible}
+              onClick={() =>
+                update({
+                  hiddenTaskDetails: visible
+                    ? [...hidden, key]
+                    : hidden.filter((other) => other !== key),
+                })
+              }
+              className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] border-line px-3 text-[13px] font-medium text-ink-subtle transition-colors hover:border-line-strong hover:text-ink aria-pressed:border-ink aria-pressed:text-ink [&_svg]:size-3.5"
+            >
+              {visible ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
+              {TASK_DETAIL_LABELS[key]}
+            </button>
+          )
+        })}
+      </div>
+    </SettingRow>
   )
 }
 
 export function RemindersSection() {
   const [prefs, update] = usePreferenceEditor()
-  const [morning, setMorning] = useState(prefs.morningTime)
 
   return (
     <div>
@@ -151,19 +229,66 @@ export function RemindersSection() {
         label="Morning reminders"
         hint={`All-day tasks remind you at ${formatTime(prefs.morningTime, prefs.timeFormat)}`}
       >
-        <input
-          type="time"
-          aria-label="Morning reminder time"
-          value={morning}
-          required
-          onChange={(event) => setMorning(event.target.value)}
-          onBlur={() =>
-            morning && morning !== prefs.morningTime && update({ morningTime: morning })
-          }
-          className="h-8 rounded-full bg-sunken px-3 text-[13px] font-medium text-ink outline-none focus:ring-[1.5px] focus:ring-ink"
+        <MorningTimeMenu
+          value={prefs.morningTime}
+          hour12={prefs.timeFormat === '12h'}
+          onChange={(morningTime) => update({ morningTime })}
         />
       </SettingRow>
     </div>
+  )
+}
+
+type MorningTimeMenuProps = {
+  value: string
+  hour12: boolean
+  onChange: (value: string) => void
+}
+
+/** The same time picker as a task's, behind a settings-style button. */
+function MorningTimeMenu({ value, hour12, onChange }: MorningTimeMenuProps) {
+  const [draft, setDraft] = useState(value)
+  const label = formatTime(value, hour12 ? '12h' : '24h')
+
+  return (
+    <Popover
+      label="Morning reminder time"
+      align="end"
+      className="w-64"
+      trigger={(props) => (
+        <button
+          {...props}
+          onClick={() => {
+            setDraft(value) // each opening starts from the saved time
+            props.onClick()
+          }}
+          type="button"
+          aria-label={`Morning reminder time: ${label}`}
+          className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-full bg-sunken pr-2.5 pl-3 text-[13px] font-medium text-ink tabular-nums transition-colors hover:bg-line aria-expanded:bg-line"
+        >
+          {label}
+          <ChevronsUpDown className="size-3.5 text-ink-subtle" aria-hidden />
+        </button>
+      )}
+    >
+      {(close) => (
+        <div className="flex flex-col gap-2">
+          <TimePicker value={draft} onChange={setDraft} hour12={hour12} label="Time">
+            <span className="text-[13px] text-ink-muted">At</span>
+          </TimePicker>
+          <button
+            type="button"
+            onClick={() => {
+              if (draft !== value) onChange(draft)
+              close()
+            }}
+            className="h-9 cursor-pointer rounded-lg bg-ink text-[13px] font-medium text-ink-inverse transition-colors hover:bg-ink/85"
+          >
+            Done
+          </button>
+        </div>
+      )}
+    </Popover>
   )
 }
 
@@ -263,6 +388,25 @@ export function AccountSection({ name, email }: { name: string; email: string })
           <LogOut aria-hidden />
           Sign out
         </Button>
+      </SettingRow>
+    </div>
+  )
+}
+
+/** Where deleted and finished tasks go, and for how long. */
+export function TrashSection() {
+  return (
+    <div>
+      <AutoDeleteRow />
+      <TrashRetentionRow />
+      <SettingRow label="Trash" hint="Restore deleted tasks, or remove them now">
+        <Link
+          href={routes.trash}
+          scroll={false}
+          className="inline-flex h-8 items-center rounded-full bg-sunken px-3 text-[13px] font-medium text-ink transition-colors hover:bg-line"
+        >
+          Open Trash
+        </Link>
       </SettingRow>
     </div>
   )

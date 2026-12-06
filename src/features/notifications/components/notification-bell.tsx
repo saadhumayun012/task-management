@@ -17,6 +17,7 @@ export function NotificationBell({ unread }: { unread: number }) {
       scroll={false}
       aria-label={unread > 0 ? `Notifications, ${unread} new` : 'Notifications'}
       title="Notifications"
+      data-tour="notifications"
       className={cn(
         'relative flex size-10 items-center justify-center rounded-full transition-colors duration-150',
         active ? 'bg-hover text-ink' : 'text-ink-muted hover:bg-hover hover:text-ink',
@@ -26,7 +27,7 @@ export function NotificationBell({ unread }: { unread: number }) {
       {unread > 0 ? (
         <span
           aria-hidden
-          className="absolute top-2 right-2.5 size-2 rounded-full bg-danger ring-2 ring-surface"
+          className="absolute top-[9px] right-[11px] size-1.5 rounded-full bg-danger ring-[1.5px] ring-surface"
         />
       ) : null}
     </Link>

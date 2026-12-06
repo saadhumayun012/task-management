@@ -16,7 +16,11 @@ function subscribe(onChange: () => void) {
   return () => observer.disconnect()
 }
 
-const getHost = () => document.querySelector<HTMLElement>('dialog[open]') ?? document.body
+// The privacy shield, when up, sits above every other modal: alarms go on top of it.
+const getHost = () =>
+  document.querySelector<HTMLElement>('dialog[open][data-shield]') ??
+  document.querySelector<HTMLElement>('dialog[open]') ??
+  document.body
 const getServerHost = () => null
 
 export function TopLayer({ children }: { children: ReactNode }) {

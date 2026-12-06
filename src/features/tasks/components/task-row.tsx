@@ -1,17 +1,15 @@
 'use client'
 
-import { Bell, Flag, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
 import { routes } from '@/config/routes'
-import { usePreferences } from '@/features/preferences/components/preferences-provider'
 import { cn } from '@/shared/lib/cn'
 
-import { taskMetaParts } from '../lib/format'
 import type { TaskItem } from '../types'
 import { CheckCircle } from './check-circle'
-import { ListDot } from './list-dot'
+import { TaskMeta, TaskNotesPreview } from './task-meta'
 import { useTasks } from './tasks-provider'
 
 type TaskRowProps = {
@@ -25,11 +23,10 @@ export function TaskRow({ task, withDate, compact = false }: TaskRowProps) {
   const { today, toggleTask, removeTask } = useTasks()
   const done = Boolean(task.completedAt)
   const overdue = !done && task.dueDate !== null && task.dueDate < today
-  const { timeFormat } = usePreferences()
-  const meta = taskMetaParts(task, today, withDate || overdue, timeFormat)
 
   return (
     <li
+      data-tour="task"
       data-card={task.color ?? undefined}
       className={cn(
         'group/row flex items-start gap-3.5 transition-[background-color,box-shadow,opacity] duration-150',
@@ -61,23 +58,12 @@ export function TaskRow({ task, withDate, compact = false }: TaskRowProps) {
           {task.title}
         </span>
 
-        {!compact && (meta.length > 0 || task.hasReminder) ? (
-          <span
-            className={cn(
-              'flex items-center gap-1.5 text-[12.5px]',
-              overdue ? 'text-danger' : 'text-ink-muted',
-            )}
-          >
-            {task.priority === 'high' && !done ? (
-              <Flag className="size-3 text-danger" aria-label="High priority" />
-            ) : null}
-            {task.list ? <ListDot color={task.list.color} /> : null}
-            {meta.join(' · ')}
-            {task.hasReminder && !done ? (
-              <Bell className="size-3 text-ink-subtle" aria-label="Reminder set" />
-            ) : null}
-          </span>
-        ) : null}
+        {compact ? null : (
+          <>
+            <TaskNotesPreview notes={task.notes} />
+            <TaskMeta task={task} today={today} withDate={withDate} className="mt-1" />
+          </>
+        )}
       </RowBody>
 
       <button

@@ -15,6 +15,8 @@ type SelectMenuProps<T> = {
   value: T
   onChange: (value: T) => void
   align?: 'start' | 'end'
+  /** Shown before the choice, muted — for menus that sit outside a labelled row. */
+  prefix?: string
 }
 
 /** A quiet dropdown for settings: shows the current choice, opens a short menu. */
@@ -24,6 +26,7 @@ export function SelectMenu<T>({
   value,
   onChange,
   align = 'end',
+  prefix,
 }: SelectMenuProps<T>) {
   const current = options.find((option) => option.value === value) ?? options[0]
 
@@ -40,6 +43,7 @@ export function SelectMenu<T>({
             'inline-flex h-8 cursor-pointer items-center gap-2 rounded-full bg-sunken pr-2.5 pl-3 text-[13px] font-medium text-ink transition-colors hover:bg-line aria-expanded:bg-line',
           )}
         >
+          {prefix ? <span className="-mr-1 font-normal text-ink-muted">{prefix} ·</span> : null}
           {current?.icon}
           {current?.label}
           <ChevronsUpDown className="size-3.5 text-ink-subtle" aria-hidden />

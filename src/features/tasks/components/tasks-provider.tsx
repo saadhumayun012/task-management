@@ -16,13 +16,16 @@ import { deleteTask, restoreTask, setTaskCompleted } from '../server/actions'
 import type { IsoDate, ListSummary, TaskItem } from '../types'
 
 type Mutation =
-  { type: 'complete'; id: string; completedAt: string | null } | { type: 'remove'; id: string }
+  | { type: 'complete'; id: string; completedAt: string | null; completedOn: string | null }
+  | { type: 'remove'; id: string }
 
 function reduce(tasks: TaskItem[], mutation: Mutation): TaskItem[] {
   switch (mutation.type) {
     case 'complete':
       return tasks.map((t) =>
-        t.id === mutation.id ? { ...t, completedAt: mutation.completedAt } : t,
+        t.id === mutation.id
+          ? { ...t, completedAt: mutation.completedAt, completedOn: mutation.completedOn }
+          : t,
       )
     case 'remove':
       return tasks.filter((t) => t.id !== mutation.id)
@@ -68,11 +71,12 @@ export function TasksProvider({ tasks, lists, today, children }: TasksProviderPr
           type: 'complete',
           id: task.id,
           completedAt: completed ? new Date().toISOString() : null,
+          completedOn: completed ? today : null,
         })
         reportFailure(await setTaskCompleted({ id: task.id, completed }))
       })
     },
-    [apply],
+    [apply, today],
   )
 
   const removeTask = useCallback<TasksContextValue['removeTask']>(

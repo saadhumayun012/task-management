@@ -4,6 +4,7 @@ import { X } from 'lucide-react'
 import { useEffectEvent, useLayoutEffect, useState, useTransition } from 'react'
 
 import { usePreferences } from '@/features/preferences/components/preferences-provider'
+import { newId } from '@/shared/lib/id'
 import { toast } from '@/shared/lib/toast'
 import { Button, IconButton, useCloseRoute } from '@/shared/ui'
 
@@ -64,7 +65,7 @@ export function TaskComposer({ lists, today }: TaskComposerProps) {
     if (!canSubmit) return
     startTransition(async () => {
       const result = await createTask({
-        id: crypto.randomUUID(),
+        id: newId(),
         ...fields,
         reminder,
       })
@@ -93,6 +94,7 @@ export function TaskComposer({ lists, today }: TaskComposerProps) {
           />
           <textarea
             aria-label="Title"
+            data-tour="task-title"
             autoFocus
             data-autofocus
             rows={1}
@@ -113,16 +115,19 @@ export function TaskComposer({ lists, today }: TaskComposerProps) {
         </div>
 
         <div className="flex flex-col gap-5 pl-9">
-          <PropertyPills
-            fields={fields}
-            lists={lists}
-            today={today}
-            onChange={update}
-            reminder={reminder}
-            onReminderChange={setReminder}
-          />
+          <div data-tour="task-details">
+            <PropertyPills
+              fields={fields}
+              lists={lists}
+              today={today}
+              onChange={update}
+              reminder={reminder}
+              onReminderChange={setReminder}
+            />
+          </div>
           <textarea
             aria-label="Notes"
+            data-tour="task-notes"
             rows={2}
             value={fields.notes ?? ''}
             placeholder="Notes"
@@ -133,8 +138,16 @@ export function TaskComposer({ lists, today }: TaskComposerProps) {
       </div>
 
       <footer className="flex items-center gap-3 border-t border-line/70 py-3 pr-4 pl-16 text-xs text-ink-muted max-sm:pl-14">
-        <ColorPicker value={fields.color} onChange={(color) => update({ color })} />
-        <Button type="submit" size="sm" disabled={!canSubmit} className="ml-auto">
+        <div data-tour="task-color">
+          <ColorPicker value={fields.color} onChange={(color) => update({ color })} />
+        </div>
+        <Button
+          type="submit"
+          size="sm"
+          disabled={!canSubmit}
+          className="ml-auto shrink-0 whitespace-nowrap"
+          data-tour="task-save"
+        >
           Add task
         </Button>
       </footer>

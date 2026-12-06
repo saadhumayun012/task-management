@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
-import { requireUser } from '@/features/auth/server/session'
+import { requireUnlockedUser } from '@/features/privacy/server/lock'
 import { fail, ok, type ActionResult } from '@/shared/lib/action-result'
 import { db } from '@/server/db'
 import { userMorningTime, userTimeZone } from '@/server/db/sql'
@@ -29,7 +29,7 @@ const ownedBy = (userId: string) =>
   sql`r.task_id in (select id from task where user_id = ${userId})`
 
 export async function dismissNotification(id: string): Promise<ActionResult> {
-  const user = await requireUser()
+  const user = await requireUnlockedUser()
   if (!z.uuid().safeParse(id).success) return fail('Invalid request')
 
   await db.execute(sql`
@@ -41,7 +41,7 @@ export async function dismissNotification(id: string): Promise<ActionResult> {
 }
 
 export async function dismissAllNotifications(): Promise<ActionResult> {
-  const user = await requireUser()
+  const user = await requireUnlockedUser()
 
   await db.execute(sql`
     update reminder r set dismissed_at = now(), updated_at = now()
@@ -58,7 +58,7 @@ export async function snoozeNotification(input: {
   id: string
   until: SnoozeKey
 }): Promise<ActionResult> {
-  const user = await requireUser()
+  const user = await requireUnlockedUser()
   const parsed = snoozeSchema.safeParse(input)
   if (!parsed.success) return fail('Invalid request')
 

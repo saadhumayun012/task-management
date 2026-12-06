@@ -7,6 +7,7 @@ import { ListDot } from '@/features/tasks/components/list-dot'
 import { LIST_COLORS, type ListColor } from '@/features/tasks/types'
 import type { ActionResult } from '@/shared/lib/action-result'
 import { cn } from '@/shared/lib/cn'
+import { newId } from '@/shared/lib/id'
 import { toast } from '@/shared/lib/toast'
 import { IconButton, Popover } from '@/shared/ui'
 
@@ -45,7 +46,7 @@ export function ListManager({ lists }: { lists: ListWithCount[] }) {
     // Cycle through colours so new lists are easy to tell apart.
     const used = new Set(visible.map((l) => l.color))
     const color = LIST_COLORS.find((c) => c !== 'gray' && !used.has(c)) ?? 'gray'
-    const list = { id: crypto.randomUUID(), name, color, openTasks: 0 }
+    const list = { id: newId(), name, color, openTasks: 0 }
     run({ type: 'add', list }, () => createList(list))
   }
 
@@ -162,6 +163,8 @@ function ListRow({ list, onRename, onRecolor, onDelete }: ListRowProps) {
         onKeyDown={(event) => {
           if (event.key === 'Enter') event.currentTarget.blur()
           if (event.key === 'Escape') {
+            // Undo the rename only; the Settings modal stays open.
+            event.preventDefault()
             event.stopPropagation()
             setName(list.name)
           }

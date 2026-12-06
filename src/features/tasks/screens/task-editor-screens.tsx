@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
 
-import { requireUser } from '@/features/auth/server/session'
+import { requireOpenUser } from '@/features/privacy/server/lock'
 import { getTimeZone } from '@/features/preferences/server/get-timezone'
 import { todayIn } from '@/shared/lib/dates'
 
@@ -15,7 +15,8 @@ import { getLists, getTaskDetail } from '../server/queries'
  */
 
 export async function TaskDetailScreen({ params }: { params: Promise<{ id: string }> }) {
-  const [{ id }, user, timeZone] = await Promise.all([params, requireUser(), getTimeZone()])
+  const [{ id }, user, timeZone] = await Promise.all([params, requireOpenUser(), getTimeZone()])
+  if (!user) return null
   if (!idSchema.safeParse(id).success) notFound()
 
   const [task, lists] = await Promise.all([getTaskDetail(user.id, id), getLists(user.id)])
@@ -25,7 +26,8 @@ export async function TaskDetailScreen({ params }: { params: Promise<{ id: strin
 }
 
 export async function NewTaskScreen() {
-  const [user, timeZone] = await Promise.all([requireUser(), getTimeZone()])
+  const [user, timeZone] = await Promise.all([requireOpenUser(), getTimeZone()])
+  if (!user) return null
   const lists = await getLists(user.id)
   return <TaskComposer lists={lists} today={todayIn(timeZone)} />
 }

@@ -2,7 +2,7 @@ import { differenceInCalendarDays, format, isSameYear, parseISO } from 'date-fns
 
 import type { TimeFormat } from '@/features/preferences/lib/preferences'
 
-import type { IsoDate, TaskItem, WallTime } from '../types'
+import type { IsoDate, WallTime } from '../types'
 
 /** `15:30` → "3:30 PM" (12h) or "15:30" (24h). Whole hours drop the minutes in 12h: "3 PM". */
 export function formatTime(time: WallTime, timeFormat: TimeFormat = '12h') {
@@ -22,23 +22,4 @@ export function formatRelativeDate(date: IsoDate, today: IsoDate) {
   if (diff === -1) return 'Yesterday'
   if (diff > 1 && diff < 7) return format(target, 'EEE')
   return format(target, isSameYear(target, base) ? 'd MMM' : 'd MMM yyyy')
-}
-
-/**
- * The one quiet line under a task title — only what helps decide what to
- * do next. `withDate` is off where the section header already says the day.
- */
-export function taskMetaParts(
-  task: TaskItem,
-  today: IsoDate,
-  withDate: boolean,
-  timeFormat: TimeFormat = '12h',
-): string[] {
-  const parts: string[] = []
-  if (task.list) parts.push(task.list.name)
-  if (task.dueDate && withDate) parts.push(formatRelativeDate(task.dueDate, today))
-  if (task.dueTime) parts.push(formatTime(task.dueTime, timeFormat))
-  if (task.stepsTotal > 0) parts.push(`${task.stepsDone}/${task.stepsTotal}`)
-  if (task.recurrence) parts.push('Repeats')
-  return parts
 }

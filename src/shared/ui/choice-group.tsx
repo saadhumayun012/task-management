@@ -12,7 +12,7 @@ type ChoiceGroupProps<T extends string | number> = {
   className?: string
 }
 
-/** A segmented single choice for settings. Same look as the URL-driven <Segmented>. */
+/** A segmented single choice, e.g. in Settings. */
 export function ChoiceGroup<T extends string | number>({
   label,
   options,

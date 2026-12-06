@@ -13,6 +13,15 @@ import { provisionNewUser } from './provision'
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
+  /**
+   * Dev only: also accept sign-in from the dev server's address on the home
+   * network (a phone on the same Wi-Fi). Production trusts baseURL alone.
+   */
+  trustedOrigins: (request) => {
+    if (process.env.NODE_ENV === 'production') return []
+    const origin = request?.headers.get('origin')
+    return origin && isHomeNetwork(origin) ? [origin] : []
+  },
   database: drizzleAdapter(db, {
     provider: 'pg',
     schema: { user: users, session: sessions, account: accounts, verification: verifications },
@@ -39,3 +48,12 @@ export const auth = betterAuth({
 })
 
 export type Session = typeof auth.$Infer.Session
+
+/** http://192.168.x.x:port: a private home-network address. */
+function isHomeNetwork(origin: string) {
+  try {
+    return /^192\.168\.\d{1,3}\.\d{1,3}$/.test(new URL(origin).hostname)
+  } catch {
+    return false
+  }
+}

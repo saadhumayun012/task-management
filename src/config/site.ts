@@ -1,4 +1,4 @@
 export const siteConfig = {
-  name: 'Tasks',
+  name: 'Task management',
   description: 'A calm, focused place for everything you need to do.',
 } as const

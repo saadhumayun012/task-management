@@ -1,10 +1,10 @@
 'use client'
 
 import { Bell, CalendarClock, Check, ChevronLeft } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 
 import { usePreferences } from '@/features/preferences/components/preferences-provider'
-import { Calendar, Popover, PopoverItem } from '@/shared/ui'
+import { Calendar, Popover, PopoverItem, TimePicker } from '@/shared/ui'
 
 import {
   describeReminder,
@@ -72,6 +72,11 @@ function ReminderMenu({ reminder, dueDate, dueTime, today, onChange }: ReminderP
 
   return (
     <div className="flex w-52 flex-col">
+      <PopoverItem onSelect={() => setPicking(true)}>
+        <CalendarClock className="size-4 text-ink-muted" aria-hidden />
+        Pick a time
+      </PopoverItem>
+      <div className="my-1 h-px bg-line" />
       {presets.map((preset) => {
         const selected = sameReminder(reminder, preset.reminder)
         return (
@@ -85,11 +90,7 @@ function ReminderMenu({ reminder, dueDate, dueTime, today, onChange }: ReminderP
           </PopoverItem>
         )
       })}
-      <div className="my-1 h-px bg-line" />
-      <PopoverItem onSelect={() => setPicking(true)}>
-        <CalendarClock className="size-4 text-ink-muted" aria-hidden />
-        Pick a time
-      </PopoverItem>
+      {reminder ? <div className="my-1 h-px bg-line" /> : null}
       {reminder ? (
         <PopoverItem onSelect={() => onChange(null)}>
           <span className="text-ink-muted">Remove reminder</span>
@@ -116,8 +117,7 @@ function ReminderPicker({
   onPick,
   onRemove,
 }: ReminderPickerProps) {
-  const timeId = useId()
-  const { morningTime, weekStartsOn } = usePreferences()
+  const { morningTime, weekStartsOn, timeFormat } = usePreferences()
   const startDate = initial?.date ?? (fallbackDate < today ? today : fallbackDate)
   const [date, setDate] = useState(startDate)
   const [time, setTime] = useState(
@@ -140,32 +140,22 @@ function ReminderPicker({
         Back
       </button>
 
-      <Calendar value={date} today={today} onChange={setDate} weekStartsOn={weekStartsOn} />
+      <TimePicker value={time} onChange={setTime} hour12={timeFormat === '12h'} label="At">
+        <span className="text-[13px] text-ink-muted">At</span>
+      </TimePicker>
 
       <div className="h-px bg-line" />
 
-      <div className="flex items-center gap-2 px-1">
-        <label htmlFor={timeId} className="text-[13px] text-ink-muted">
-          At
-        </label>
-        <input
-          id={timeId}
-          type="time"
-          value={time}
-          required
-          onChange={(event) => setTime(event.target.value)}
-          className="h-8 flex-1 rounded-lg border border-line bg-surface px-2 text-[13px] outline-none focus:border-ink"
-        />
-        <button
-          type="button"
-          disabled={!time || inPast}
-          title={inPast ? 'That time has passed' : undefined}
-          onClick={() => onPick({ kind: 'at', date, time })}
-          className="h-8 cursor-pointer rounded-lg bg-ink px-3 text-[13px] font-medium text-ink-inverse transition-colors hover:bg-ink/85 disabled:cursor-not-allowed disabled:opacity-30"
-        >
-          Set
-        </button>
-      </div>
+      <Calendar value={date} today={today} onChange={setDate} weekStartsOn={weekStartsOn} />
+
+      <button
+        type="button"
+        disabled={!time || inPast}
+        onClick={() => onPick({ kind: 'at', date, time })}
+        className="h-9 cursor-pointer rounded-lg bg-ink text-[13px] font-medium text-ink-inverse transition-colors hover:bg-ink/85 disabled:cursor-not-allowed disabled:opacity-30"
+      >
+        {inPast ? 'That time has passed' : 'Set'}
+      </button>
 
       {onRemove ? (
         <button

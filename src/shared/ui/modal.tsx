@@ -31,8 +31,10 @@ type RouteModalProps = {
 
 /**
  * A modal that *is* a route: opened by navigating to its URL, closed by
- * going back. Built on native <dialog>, which gives focus trapping, the top
- * layer and Escape handling for free.
+ * going back. Built on native <dialog>, which gives focus trapping and the
+ * top layer for free. Escape is handled here, not by the browser: Chrome
+ * stops sending a cancellable "cancel" after a few in a row, which left
+ * modals open.
  */
 export function RouteModal({ label, children, className }: RouteModalProps) {
   const router = useRouter()
@@ -71,6 +73,12 @@ export function RouteModal({ label, children, className }: RouteModalProps) {
     <dialog
       ref={dialogRef}
       aria-label={label}
+      onKeyDown={(event) => {
+        // A popover or a field that used Escape already called preventDefault.
+        if (event.key !== 'Escape' || event.defaultPrevented) return
+        event.preventDefault()
+        close()
+      }}
       onCancel={(event) => {
         // Let the router close it, so history stays in step with the UI.
         event.preventDefault()

@@ -1,7 +1,7 @@
 'use client'
 
 import { formatDistanceToNowStrict } from 'date-fns'
-import { RotateCcw, Trash2, X } from 'lucide-react'
+import { RotateCcw, Search, Trash2, X } from 'lucide-react'
 import { startTransition, useEffect, useOptimistic, useState, type ReactNode } from 'react'
 
 import type { ActionResult } from '@/shared/lib/action-result'
@@ -21,6 +21,11 @@ export function TrashPanel({ items, retentionDays }: TrashPanelProps) {
   const [visible, remove] = useOptimistic(items, (current, id: string | 'all') =>
     id === 'all' ? [] : current.filter((item) => item.id !== id),
   )
+  const [query, setQuery] = useState('')
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const matches = words.length
+    ? visible.filter((item) => words.every((word) => item.title.toLowerCase().includes(word)))
+    : visible
 
   function act(id: string | 'all', run: () => Promise<ActionResult>, message: string) {
     startTransition(async () => {
@@ -44,14 +49,46 @@ export function TrashPanel({ items, retentionDays }: TrashPanelProps) {
         </IconButton>
       </header>
 
+      {visible.length > 0 ? (
+        <div className="px-5 pb-2 max-sm:px-3">
+          <label className="flex h-9 items-center gap-2 rounded-full bg-sunken px-3 focus-within:ring-[1.5px] focus-within:ring-ink">
+            <Search className="size-4 shrink-0 text-ink-subtle" aria-hidden />
+            <input
+              type="search"
+              aria-label="Search Trash"
+              placeholder="Search Trash"
+              autoComplete="off"
+              spellCheck={false}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              className="h-full min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-ink-subtle sm:text-sm [&::-webkit-search-cancel-button]:hidden"
+            />
+            {query ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setQuery('')}
+                className="-mr-1.5 flex size-6 cursor-pointer items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-line hover:text-ink"
+              >
+                <X className="size-3.5" aria-hidden />
+              </button>
+            ) : null}
+          </label>
+        </div>
+      ) : null}
+
       {visible.length === 0 ? (
         <div className="flex flex-col items-center gap-2 px-7 pt-8 pb-14 text-center">
           <Trash2 className="size-5 text-ink-subtle" aria-hidden />
           <p className="text-sm text-ink-muted">Trash is empty.</p>
         </div>
+      ) : matches.length === 0 ? (
+        <p className="px-7 pt-8 pb-14 text-center text-sm text-ink-muted">
+          Nothing in Trash matches.
+        </p>
       ) : (
         <ul className="flex flex-col px-5 pb-2 max-sm:px-3">
-          {visible.map((item) => (
+          {matches.map((item) => (
             <TrashRow
               key={item.id}
               item={item}
@@ -62,7 +99,8 @@ export function TrashPanel({ items, retentionDays }: TrashPanelProps) {
         </ul>
       )}
 
-      {visible.length > 0 ? (
+      {/* Hidden while searching: it empties everything, not just what's shown. */}
+      {visible.length > 0 && words.length === 0 ? (
         <footer className="flex justify-end border-t border-line/70 px-4 py-2.5">
           <ConfirmButton
             label="Empty trash"

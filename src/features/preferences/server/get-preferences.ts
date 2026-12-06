@@ -5,6 +5,7 @@ import { cache } from 'react'
 
 import { db } from '@/server/db'
 import { userSettings } from '@/server/db/schema'
+import { TASK_DETAILS, type TaskDetailKey } from '@/features/tasks/types'
 import { toWallTime } from '@/shared/lib/dates'
 
 import {
@@ -20,10 +21,13 @@ export const getPreferences = cache(async (userId: string): Promise<Preferences>
     .select({
       weekStartsOn: userSettings.weekStartsOn,
       groupBy: userSettings.groupBy,
+      defaultLayout: userSettings.defaultLayout,
       timeFormat: userSettings.timeFormat,
       defaultListId: userSettings.defaultListId,
       autoDeleteDays: userSettings.autoDeleteDays,
+      trashRetentionDays: userSettings.trashRetentionDays,
       morningTime: userSettings.morningTime,
+      hiddenTaskDetails: userSettings.hiddenTaskDetails,
     })
     .from(userSettings)
     .where(eq(userSettings.userId, userId))
@@ -36,5 +40,8 @@ export const getPreferences = cache(async (userId: string): Promise<Preferences>
       ? (row.weekStartsOn as WeekStart)
       : DEFAULT_PREFERENCES.weekStartsOn,
     morningTime: toWallTime(row.morningTime) ?? DEFAULT_PREFERENCES.morningTime,
+    hiddenTaskDetails: row.hiddenTaskDetails.filter((key): key is TaskDetailKey =>
+      TASK_DETAILS.includes(key as TaskDetailKey),
+    ),
   }
 })

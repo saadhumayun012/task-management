@@ -15,7 +15,7 @@ export default function SignUpPage() {
         <AuthHeader title="Sign-up is closed" subtitle="This is a personal workspace." />
         <Link
           href={routes.signIn}
-          className="block text-center text-sm text-ink underline-offset-4 hover:underline"
+          className="block text-sm text-ink underline-offset-4 hover:underline"
         >
           Go to sign in
         </Link>

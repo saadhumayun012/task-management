@@ -4,7 +4,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
-import { requireUser } from '@/features/auth/server/session'
+import { requireUnlockedUser } from '@/features/privacy/server/lock'
 import { fail, ok, type ActionResult } from '@/shared/lib/action-result'
 import { db } from '@/server/db'
 import { lists } from '@/server/db/schema'
@@ -22,7 +22,7 @@ const firstIssue = (error: { issues: { message: string }[] }) =>
   error.issues[0]?.message ?? 'Invalid list'
 
 export async function createList(input: CreateListInput): Promise<ActionResult> {
-  const user = await requireUser()
+  const user = await requireUnlockedUser()
   const parsed = createListSchema.safeParse(input)
   if (!parsed.success) return fail(firstIssue(parsed.error))
   const { id, name, color } = parsed.data
@@ -46,7 +46,7 @@ export async function createList(input: CreateListInput): Promise<ActionResult> 
 }
 
 export async function updateList(input: UpdateListInput): Promise<ActionResult> {
-  const user = await requireUser()
+  const user = await requireUnlockedUser()
   const parsed = updateListSchema.safeParse(input)
   if (!parsed.success) return fail(firstIssue(parsed.error))
   const { id, patch } = parsed.data
@@ -68,7 +68,7 @@ export async function updateList(input: UpdateListInput): Promise<ActionResult> 
 
 /** Its tasks aren't lost: they move to the Inbox (the foreign key sets them to null). */
 export async function deleteList(id: string): Promise<ActionResult> {
-  const user = await requireUser()
+  const user = await requireUnlockedUser()
   if (!z.uuid().safeParse(id).success) return fail('Invalid request')
 
   const deleted = await db
