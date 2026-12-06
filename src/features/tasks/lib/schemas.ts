@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { PRIORITIES } from '../types'
+import { PRIORITIES, TASK_COLORS } from '../types'
 
 const isoDate = z.iso.date()
 const wallTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Invalid time')
@@ -34,9 +34,10 @@ export const createTaskSchema = z.object({
   notes: notes.default(null),
   listId: z.uuid().nullable().default(null),
   priority: z.enum(PRIORITIES).default('none'),
+  color: z.enum(TASK_COLORS).nullable().default(null),
   dueDate: isoDate.nullable().default(null),
   dueTime: wallTime.nullable().default(null),
-  reminder: reminderSchema.nullable().default(null),
+  reminder: reminderSchema.nullable().optional(),
 })
 
 export type CreateTaskInput = z.input<typeof createTaskSchema>
@@ -50,6 +51,7 @@ export const updateTaskSchema = z.object({
       notes,
       listId: z.uuid().nullable(),
       priority: z.enum(PRIORITIES),
+      color: z.enum(TASK_COLORS).nullable(),
       dueDate: isoDate.nullable(),
       dueTime: wallTime.nullable(),
     })

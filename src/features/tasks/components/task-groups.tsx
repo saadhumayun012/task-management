@@ -2,8 +2,8 @@
 
 import { useMemo } from 'react'
 
+import { usePreferences } from '@/features/preferences/components/preferences-provider'
 import { cn } from '@/shared/lib/cn'
-import { Kbd } from '@/shared/ui'
 
 import { groupTasks } from '../lib/grouping'
 import type { GroupMode, TaskGroup } from '../types'
@@ -17,7 +17,11 @@ function rowsNeedDate(group: TaskGroup, mode: GroupMode) {
 
 export function TaskGroups({ mode }: { mode: GroupMode }) {
   const { tasks, today } = useTasks()
-  const groups = useMemo(() => groupTasks(tasks, { mode, today }), [tasks, mode, today])
+  const { weekStartsOn } = usePreferences()
+  const groups = useMemo(
+    () => groupTasks(tasks, { mode, today, weekStartsOn }),
+    [tasks, mode, today, weekStartsOn],
+  )
 
   if (groups.length === 0) return <EmptyState />
 
@@ -55,9 +59,7 @@ function EmptyState() {
   return (
     <div className="flex flex-col items-center gap-2 py-24 text-center">
       <p className="text-[15px] text-ink">A clear mind.</p>
-      <p className="flex items-center gap-1.5 text-[13px] text-ink-muted">
-        Press <Kbd>Q</Kbd> to add your first task
-      </p>
+      <p className="text-[13px] text-ink-muted">Tap + to add your first task</p>
     </div>
   )
 }

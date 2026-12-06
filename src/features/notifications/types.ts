@@ -16,12 +16,18 @@ export type ReminderPulse = {
   unread: number
   /** The next reminder still to go off — the client refreshes right then. */
   nextAt: string | null
-  latest: { id: string; taskId: string; title: string } | null
+  /**
+   * Recently fired reminders. An open tab rings for fresh ones and lists the
+   * rest as missed — each once per device.
+   */
+  fired: FiredReminder[]
 }
 
-export type PushPayload = {
+export type FiredReminder = {
+  id: string
+  taskId: string
   title: string
-  body: string
-  url: string
-  tag: string
+  dueTime: string | null
+  listName: string | null
+  firedAt: string
 }

@@ -1,12 +1,24 @@
 'use server'
 
+import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
+import { z } from 'zod'
 
 import { requireUser } from '@/features/auth/server/session'
+import { ownsList } from '@/features/tasks/server/guards'
+import { GROUP_MODES } from '@/features/tasks/types'
+import { fail, ok, type ActionResult } from '@/shared/lib/action-result'
 import { isValidTimeZone } from '@/shared/lib/dates'
 import { db } from '@/server/db'
 import { userSettings } from '@/server/db/schema'
+import { trashOldCompletedTasks } from '@/features/tasks/server/trash'
 
+import {
+  AUTO_DELETE_MAX_DAYS,
+  TIME_FORMATS,
+  WEEK_STARTS,
+  type Preferences,
+} from '../lib/preferences'
 import { TIMEZONE_COOKIE } from '../lib/timezone'
 
 const ONE_YEAR = 60 * 60 * 24 * 365
@@ -30,4 +42,39 @@ export async function syncTimeZone(timeZone: string) {
     .insert(userSettings)
     .values({ userId: user.id, timezone: timeZone })
     .onConflictDoUpdate({ target: userSettings.userId, set: { timezone: timeZone } })
+}
+
+const preferencesPatch = z
+  .object({
+    weekStartsOn: z.union(WEEK_STARTS.map((day) => z.literal(day))),
+    groupBy: z.enum(GROUP_MODES),
+    timeFormat: z.enum(TIME_FORMATS),
+    defaultListId: z.uuid().nullable(),
+    autoDeleteDays: z.int().min(1).max(AUTO_DELETE_MAX_DAYS).nullable(),
+    morningTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Invalid time'),
+  })
+  .partial()
+  .refine((patch) => Object.keys(patch).length > 0, 'Nothing to update')
+
+/** Change any account-wide preference. Every view re-renders with it. */
+export async function updatePreferences(patch: Partial<Preferences>): Promise<ActionResult> {
+  const user = await requireUser()
+
+  const parsed = preferencesPatch.safeParse(patch)
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? 'Invalid setting')
+  const values = parsed.data
+
+  if (values.defaultListId && !(await ownsList(user.id, values.defaultListId))) {
+    return fail('That list no longer exists')
+  }
+
+  await db
+    .insert(userSettings)
+    .values({ userId: user.id, ...values })
+    .onConflictDoUpdate({ target: userSettings.userId, set: values })
+  // A shorter "delete completed tasks" period applies now, not at the next hourly run.
+  if (values.autoDeleteDays) await trashOldCompletedTasks(user.id)
+
+  revalidatePath('/', 'layout')
+  return ok(undefined)
 }

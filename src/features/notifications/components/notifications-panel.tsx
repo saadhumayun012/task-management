@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { startTransition, useOptimistic } from 'react'
 
 import { routes } from '@/config/routes'
+import { usePreferences } from '@/features/preferences/components/preferences-provider'
 import { CheckCircle } from '@/features/tasks/components/check-circle'
 import { ListDot } from '@/features/tasks/components/list-dot'
 import { formatRelativeDate, formatTime } from '@/features/tasks/lib/format'
@@ -16,19 +17,16 @@ import { IconButton, Popover, PopoverItem, useCloseRoute } from '@/shared/ui'
 import { SNOOZE_OPTIONS, type SnoozeKey } from '../lib/snooze'
 import { dismissAllNotifications, dismissNotification, snoozeNotification } from '../server/actions'
 import type { InboxItem } from '../types'
-import { PushToggle } from './push-toggle'
 
 type NotificationsPanelProps = {
   items: InboxItem[]
   today: string
-  /** VAPID public key, or null when push isn't set up on the server. */
-  pushKey: string | null
 }
 
 type Removal = { id: string } | 'all'
 
 /** Reminders that went off. Each one leaves when you act on it: done, snoozed or cleared. */
-export function NotificationsPanel({ items, today, pushKey }: NotificationsPanelProps) {
+export function NotificationsPanel({ items, today }: NotificationsPanelProps) {
   const close = useCloseRoute()
   const [visible, remove] = useOptimistic(items, (current, removal: Removal) =>
     removal === 'all' ? [] : current.filter((item) => item.id !== removal.id),
@@ -53,12 +51,6 @@ export function NotificationsPanel({ items, today, pushKey }: NotificationsPanel
           <X aria-hidden />
         </IconButton>
       </header>
-
-      {pushKey ? (
-        <div className="px-5 pb-3 max-sm:px-3">
-          <PushToggle publicKey={pushKey} />
-        </div>
-      ) : null}
 
       {visible.length === 0 ? (
         <div className="flex flex-col items-center gap-2 px-7 pt-10 pb-14 text-center">
@@ -116,7 +108,10 @@ type NotificationRowProps = {
 }
 
 function NotificationRow({ item, today, onComplete, onSnooze, onDismiss }: NotificationRowProps) {
-  const when = `${formatRelativeDate(item.firedDate, today)}, ${formatTime(item.firedTime)}`
+  const { timeFormat, morningTime } = usePreferences()
+  const when = `${formatRelativeDate(item.firedDate, today)}, ${formatTime(item.firedTime, timeFormat)}`
+  const snoozeLabel = (key: SnoozeKey, label: string) =>
+    key === 'tomorrow' ? `Tomorrow, ${formatTime(morningTime, timeFormat)}` : label
 
   return (
     <li className="group/note flex items-start gap-3.5 rounded-xl px-2 py-2.5 transition-colors hover:bg-hover/70">
@@ -149,17 +144,20 @@ function NotificationRow({ item, today, onComplete, onSnooze, onDismiss }: Notif
         >
           {(close) => (
             <div className="flex w-44 flex-col">
-              {SNOOZE_OPTIONS.map((option) => (
-                <PopoverItem
-                  key={option.key}
-                  onSelect={() => {
-                    close()
-                    onSnooze(option.key, option.label)
-                  }}
-                >
-                  {option.label}
-                </PopoverItem>
-              ))}
+              {SNOOZE_OPTIONS.map((option) => {
+                const label = snoozeLabel(option.key, option.label)
+                return (
+                  <PopoverItem
+                    key={option.key}
+                    onSelect={() => {
+                      close()
+                      onSnooze(option.key, label)
+                    }}
+                  >
+                    {label}
+                  </PopoverItem>
+                )
+              })}
             </div>
           )}
         </Popover>

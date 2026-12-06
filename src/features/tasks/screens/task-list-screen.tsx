@@ -3,20 +3,20 @@ import { format, parseISO } from 'date-fns'
 import { routes } from '@/config/routes'
 import { Segmented } from '@/shared/ui'
 
-import { QuickAdd } from '../components/quick-add'
 import { TaskGroups } from '../components/task-groups'
 import { TasksProvider } from '../components/tasks-provider'
 import { loadTaskScreenData } from '../server/load-tasks'
 import { GROUP_MODES, type GroupMode } from '../types'
 
 const GROUP_ITEMS = [
-  { value: 'day', label: 'Day', href: routes.home },
+  { value: 'day', label: 'Day', href: `${routes.home}?group=day` },
   { value: 'week', label: 'Week', href: `${routes.home}?group=week` },
   { value: 'month', label: 'Month', href: `${routes.home}?group=month` },
 ] as const
 
-function parseGroupMode(value: string | string[] | undefined): GroupMode {
-  return GROUP_MODES.includes(value as GroupMode) ? (value as GroupMode) : 'day'
+/** The URL wins (so a view can be linked); otherwise the default from Settings. */
+function parseGroupMode(value: string | string[] | undefined, fallback: GroupMode): GroupMode {
+  return GROUP_MODES.includes(value as GroupMode) ? (value as GroupMode) : fallback
 }
 
 type TaskListScreenProps = {
@@ -25,7 +25,7 @@ type TaskListScreenProps = {
 
 export async function TaskListScreen({ searchParams }: TaskListScreenProps) {
   const [{ group }, data] = await Promise.all([searchParams, loadTaskScreenData()])
-  const mode = parseGroupMode(group)
+  const mode = parseGroupMode(group, data.preferences.groupBy)
 
   return (
     <TasksProvider tasks={data.tasks} lists={data.lists} today={data.today}>
@@ -39,7 +39,6 @@ export async function TaskListScreen({ searchParams }: TaskListScreenProps) {
         <Segmented label="Group by" items={GROUP_ITEMS} value={mode} />
       </header>
 
-      <QuickAdd />
       <TaskGroups mode={mode} />
     </TasksProvider>
   )

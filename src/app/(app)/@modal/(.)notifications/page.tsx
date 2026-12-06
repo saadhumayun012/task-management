@@ -1,15 +1,12 @@
 import { Suspense } from 'react'
 
-import {
-  NotificationsScreen,
-  NotificationsSkeleton,
-} from '@/features/notifications/screens/notifications-screen'
-import { RouteModal } from '@/shared/ui'
+import { NotificationsScreen } from '@/features/notifications/screens/notifications-screen'
+import { PanelSkeleton, RouteModal } from '@/shared/ui'
 
 export default function NotificationsModal() {
   return (
     <RouteModal label="Notifications" className="sm:max-w-[520px]">
-      <Suspense fallback={<NotificationsSkeleton />}>
+      <Suspense fallback={<PanelSkeleton label="Loading notifications" />}>
         <NotificationsScreen />
       </Suspense>
     </RouteModal>

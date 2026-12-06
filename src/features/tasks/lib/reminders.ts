@@ -1,47 +1,99 @@
+import type { TimeFormat } from '@/features/preferences/lib/preferences'
+
 import type { IsoDate, Reminder, WallTime } from '../types'
 import { formatRelativeDate, formatTime } from './format'
 
-/** A task with a date but no time is anchored here for reminders. */
-export const ALL_DAY_REMINDER_TIME: WallTime = '09:00'
+/** What reminder labels depend on: the user's morning time and clock format. */
+export type ReminderContext = { morningTime: WallTime; timeFormat: TimeFormat }
 
-type Preset = { minutes: number; label: string }
+export type ReminderPreset = { key: string; label: string; reminder: Reminder }
 
-const TIMED_PRESETS: readonly Preset[] = [
-  { minutes: 0, label: 'At due time' },
-  { minutes: 10, label: '10 min before' },
-  { minutes: 30, label: '30 min before' },
-  { minutes: 60, label: '1 hour before' },
-  { minutes: 1440, label: '1 day before' },
-]
+const pad = (n: number) => String(n).padStart(2, '0')
+const localDate = (d: Date): IsoDate =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+const localTime = (d: Date): WallTime => `${pad(d.getHours())}:${pad(d.getMinutes())}`
 
-const ALL_DAY_PRESETS: readonly Preset[] = [
-  { minutes: 0, label: 'On the day, 9 AM' },
-  { minutes: 1440, label: 'Day before, 9 AM' },
-]
-
-/** The relative options that make sense for this task's due date/time. */
-export function reminderPresets(dueTime: WallTime | null): readonly Preset[] {
-  return dueTime ? TIMED_PRESETS : ALL_DAY_PRESETS
+/** Date and wall time of a moment in the browser's zone (the zone the app syncs). */
+export function wallClock(moment: Date = new Date()) {
+  return { date: localDate(moment), time: localTime(moment) }
 }
 
-function describeOffset(minutes: number, dueTime: WallTime | null) {
-  const preset = reminderPresets(dueTime).find((p) => p.minutes === minutes)
-  if (preset) return preset.label
-  if (minutes % 1440 === 0) return `${minutes / 1440} days before`
-  if (minutes % 60 === 0) return `${minutes / 60} hours before`
+export function reminderAt(moment: Date): Reminder {
+  return { kind: 'at', ...wallClock(moment) }
+}
+
+const FROM_NOW = [
+  { minutes: 10, label: 'In 10 min' },
+  { minutes: 30, label: 'In 30 min' },
+  { minutes: 60, label: 'In 1 hour' },
+  { minutes: 180, label: 'In 3 hours' },
+] as const
+
+/**
+ * Quick choices, counted from now: a reminder is about *when to be nudged*,
+ * whatever the task's date. "At due time" joins them while that is still ahead.
+ */
+export function reminderPresets(
+  due: { date: IsoDate | null; time: WallTime | null },
+  context: ReminderContext,
+  now: Date = new Date(),
+): ReminderPreset[] {
+  const presets: ReminderPreset[] = FROM_NOW.map(({ minutes, label }) => ({
+    key: `in-${minutes}`,
+    label,
+    reminder: reminderAt(new Date(now.getTime() + minutes * 60_000)),
+  }))
+
+  const tomorrow = new Date(now)
+  tomorrow.setDate(now.getDate() + 1)
+  presets.push({
+    key: 'tomorrow',
+    label: `Tomorrow, ${formatTime(context.morningTime, context.timeFormat)}`,
+    reminder: { kind: 'at', date: localDate(tomorrow), time: context.morningTime },
+  })
+
+  if (
+    due.date &&
+    due.time &&
+    new Date(`${due.date}T${due.time}`).getTime() > now.getTime() + 60_000
+  ) {
+    presets.unshift({ key: 'due', label: 'At due time', reminder: { kind: 'before', minutes: 0 } })
+  }
+  return presets
+}
+
+/** Reminders made before presets were counted from now. */
+function describeOffset(minutes: number) {
+  if (minutes === 0) return 'At due time'
+  if (minutes % 1440 === 0) return `${minutes / 1440} day${minutes === 1440 ? '' : 's'} before`
+  if (minutes % 60 === 0) return `${minutes / 60} hour${minutes === 60 ? '' : 's'} before`
   return `${minutes} min before`
 }
 
-/** The short pill label: "30 min before", "Tomorrow, 9 AM". */
-export function describeReminder(reminder: Reminder, today: IsoDate, dueTime: WallTime | null) {
-  return reminder.kind === 'before'
-    ? describeOffset(reminder.minutes, dueTime)
-    : `${formatRelativeDate(reminder.date, today)}, ${formatTime(reminder.time)}`
+/** The short pill label: "Today, 4:30 PM", "At due time". */
+export function describeReminder(reminder: Reminder, today: IsoDate, context: ReminderContext) {
+  if (reminder.kind === 'at') {
+    return `${formatRelativeDate(reminder.date, today)}, ${formatTime(reminder.time, context.timeFormat)}`
+  }
+  return describeOffset(reminder.minutes)
 }
 
-/** A sensible starting time for "pick a time": the next whole hour, or 9 AM on other days. */
-export function suggestReminderTime(date: IsoDate, today: IsoDate, now: Date = new Date()) {
-  if (date !== today) return ALL_DAY_REMINDER_TIME
+/** Same moment, ignoring how it was made — to tick the matching preset. */
+export function sameReminder(a: Reminder | null, b: Reminder) {
+  if (!a || a.kind !== b.kind) return false
+  return a.kind === 'at' && b.kind === 'at'
+    ? a.date === b.date && a.time === b.time
+    : a.kind === 'before' && b.kind === 'before' && a.minutes === b.minutes
+}
+
+/** A sensible starting time for "pick a time": the next whole hour today, the morning otherwise. */
+export function suggestReminderTime(
+  date: IsoDate,
+  today: IsoDate,
+  morningTime: WallTime,
+  now: Date = new Date(),
+) {
+  if (date !== today) return morningTime
   const hour = Math.min(now.getHours() + 1, 23)
-  return `${String(hour).padStart(2, '0')}:00`
+  return `${pad(hour)}:00`
 }

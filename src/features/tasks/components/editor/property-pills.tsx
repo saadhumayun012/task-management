@@ -15,7 +15,7 @@ type PropertyPillsProps = {
   onReminderChange: (reminder: Reminder | null) => void
 }
 
-/** The row of quiet chips under a task title. Shared by editor and composer. */
+/** The row of quiet chips under a task title — reminder first. Shared by editor and composer. */
 export function PropertyPills({
   fields,
   lists,
@@ -26,7 +26,6 @@ export function PropertyPills({
 }: PropertyPillsProps) {
   return (
     <div className="flex flex-wrap gap-2">
-      <DatePill date={fields.dueDate} time={fields.dueTime} today={today} onChange={onChange} />
       <ReminderPill
         reminder={reminder}
         dueDate={fields.dueDate}
@@ -34,6 +33,7 @@ export function PropertyPills({
         today={today}
         onChange={onReminderChange}
       />
+      <DatePill date={fields.dueDate} time={fields.dueTime} today={today} onChange={onChange} />
       <ListPill listId={fields.listId} lists={lists} onChange={(listId) => onChange({ listId })} />
       <PriorityPill priority={fields.priority} onChange={(priority) => onChange({ priority })} />
     </div>

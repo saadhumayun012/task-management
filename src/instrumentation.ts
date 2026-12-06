@@ -4,6 +4,6 @@
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return
-  const { startReminderDispatcher } = await import('@/features/notifications/server/dispatcher')
-  startReminderDispatcher()
+  const { startTrashPurge } = await import('@/features/tasks/server/trash')
+  startTrashPurge()
 }

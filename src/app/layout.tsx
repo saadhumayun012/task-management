@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Inter } from 'next/font/google'
 
 import { siteConfig } from '@/config/site'
+import { themeBootScript } from '@/features/preferences/lib/theme'
 import { cn } from '@/shared/lib/cn'
 
 import './globals.css'
@@ -14,13 +15,20 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#fafaf9',
-  colorScheme: 'light',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#fafaf9' },
+    { media: '(prefers-color-scheme: dark)', color: '#111110' },
+  ],
+  colorScheme: 'light dark',
 }
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="en" className={cn(inter.variable, 'h-full')}>
+    // The boot script sets data-theme before React hydrates.
+    <html lang="en" className={cn(inter.variable, 'h-full')} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+      </head>
       <body className="min-h-full font-sans">{children}</body>
     </html>
   )

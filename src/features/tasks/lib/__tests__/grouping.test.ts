@@ -7,6 +7,7 @@ const task = (id: string, over: Partial<TaskItem> = {}): TaskItem => ({
   id,
   title: id,
   priority: 'none',
+  color: null,
   dueDate: null,
   dueTime: null,
   recurrence: null,

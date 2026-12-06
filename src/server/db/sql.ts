@@ -6,3 +6,7 @@ import { sql } from 'drizzle-orm'
  */
 export const userTimeZone = (userId: string) =>
   sql`coalesce((select timezone from user_settings where user_id = ${userId}), 'UTC')`
+
+/** When all-day tasks remind, and when "tomorrow morning" snoozes end. */
+export const userMorningTime = (userId: string) =>
+  sql`coalesce((select morning_time from user_settings where user_id = ${userId}), time '09:00')`

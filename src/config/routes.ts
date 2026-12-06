@@ -5,6 +5,8 @@ export const routes = {
   newTask: '/tasks/new',
   task: (id: string) => `/tasks/${id}`,
   notifications: '/notifications',
+  settings: '/settings',
+  trash: '/trash',
   signIn: '/sign-in',
   signUp: '/sign-up',
 } as const

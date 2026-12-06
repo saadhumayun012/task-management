@@ -5,7 +5,7 @@ import { Trash2, X } from 'lucide-react'
 import { startTransition, useState } from 'react'
 
 import { toast } from '@/shared/lib/toast'
-import { IconButton, Kbd, useCloseRoute } from '@/shared/ui'
+import { IconButton, useCloseRoute } from '@/shared/ui'
 
 import {
   deleteTask,
@@ -17,6 +17,7 @@ import {
 import type { IsoDate, ListSummary, Reminder, TaskDetail, TaskFields } from '../../types'
 import { CheckCircle } from '../check-circle'
 import { NotesField } from './notes-field'
+import { ColorPicker } from './color-picker'
 import { PropertyPills } from './property-pills'
 import { StepsField } from './steps-field'
 import { TitleField } from './title-field'
@@ -42,6 +43,7 @@ export function TaskEditor({ task, lists, today }: TaskEditorProps) {
     notes: task.notes,
     listId: task.list?.id ?? null,
     priority: task.priority,
+    color: task.color,
     dueDate: task.dueDate,
     dueTime: task.dueTime,
   })
@@ -72,14 +74,17 @@ export function TaskEditor({ task, lists, today }: TaskEditorProps) {
       if (!result.ok) return failed(result)
       close()
       toast({
-        message: 'Task deleted',
+        message: 'Moved to Trash',
         action: { label: 'Undo', onClick: () => void restoreTask(task.id) },
       })
     })
   }
 
   return (
-    <article className="flex flex-col">
+    <article
+      data-card={fields.color ?? undefined}
+      className="flex flex-col rounded-[inherit] transition-colors duration-200"
+    >
       <div className="flex flex-col gap-5 px-7 pt-7 pb-6 max-sm:px-5">
         <div className="flex items-start gap-4">
           <span className="pt-[7px]">
@@ -115,16 +120,21 @@ export function TaskEditor({ task, lists, today }: TaskEditorProps) {
       </div>
 
       <footer className="flex items-center gap-3 border-t border-line/70 py-3 pr-4 pl-16 text-xs text-ink-muted max-sm:pl-14">
-        <span>Created {format(parseISO(task.createdAt), 'd MMM')}</span>
-        {task.postponedCount > 0 ? (
-          <span>· Postponed {task.postponedCount === 1 ? 'once' : `${task.postponedCount}×`}</span>
-        ) : null}
-        <span className="ml-auto flex items-center gap-1.5 max-sm:hidden">
-          <Kbd>Esc</Kbd> close
+        <ColorPicker value={fields.color} onChange={(color) => save({ color })} />
+        <span className="ml-auto max-sm:hidden">
+          Created {format(parseISO(task.createdAt), 'd MMM')}
+          {task.postponedCount > 0
+            ? ` · Postponed ${task.postponedCount === 1 ? 'once' : `${task.postponedCount}×`}`
+            : null}
         </span>
-        <IconButton label="Delete task" onClick={remove} className="size-8 hover:text-danger">
+        <button
+          type="button"
+          onClick={remove}
+          className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] text-ink-muted transition-colors hover:bg-danger/10 hover:text-danger max-sm:ml-auto [&_svg]:size-4"
+        >
           <Trash2 aria-hidden />
-        </IconButton>
+          Delete
+        </button>
       </footer>
     </article>
   )

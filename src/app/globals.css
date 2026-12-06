@@ -3,12 +3,13 @@
 /*
  * Design tokens.
  * Components use semantic names only (bg-canvas, text-ink-muted, …), never raw
- * hex values — so a dark theme later is a token swap, not a hunt through JSX.
+ * hex values — so the dark theme below is a token swap, not a hunt through JSX.
  */
 
 :root {
-  /* Light theme for now; native controls (inputs, scrollbars) follow it. */
+  /* Native controls (inputs, scrollbars) follow the theme. */
   color-scheme: light;
+  --shadow-rgb: 17 17 17;
 
   /* Surfaces */
   --canvas: #fafaf9;
@@ -41,6 +42,102 @@
   --list-teal: #0c8599;
 }
 
+/* Warm near-black, not pure black: easier on the eyes, keeps the paper feel. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --shadow-rgb: 0 0 0;
+
+  --canvas: #121211;
+  --surface: #1b1b1a;
+  --sunken: #242422;
+  --hover: #20201f;
+
+  --ink: #ececea;
+  --ink-muted: #a3a39e;
+  --ink-subtle: #7d7d78;
+  --ink-inverse: #121211;
+
+  --line: #2a2a28;
+  --line-strong: #43433f;
+
+  --danger: #ff6b6b;
+  --danger-ring: #ff8787;
+  --danger-soft: #c92a2a; /* readable on ink, which is light here */
+
+  --list-gray: #a0a5aa;
+  --list-blue: #748ffc;
+  --list-green: #51cf66;
+  --list-orange: #ff922b;
+  --list-purple: #da77f2;
+  --list-pink: #f783ac;
+  --list-teal: #3bc9db;
+}
+
+/*
+ * Task card colours. A coloured card also re-tunes the secondary text on it
+ * (muted, subtle, danger) so every line keeps WCAG AA contrast:
+ * body ≥ 11:1, secondary ≥ 5.5:1 in both themes.
+ */
+[data-card] {
+  --ink-muted: #5c5c57;
+  --ink-subtle: #6e6e69;
+  --danger: #b02525;
+  /* Greys become translucent ink, so fills and lines take on the card's hue. */
+  --sunken: rgb(17 17 17 / 0.05);
+  --hover: rgb(17 17 17 / 0.04);
+  --line: rgb(17 17 17 / 0.08);
+  --line-strong: rgb(17 17 17 / 0.3);
+  background-color: var(--card);
+}
+[data-card='rose'] {
+  --card: #fce7ea;
+}
+[data-card='peach'] {
+  --card: #fdebdb;
+}
+[data-card='sand'] {
+  --card: #f7efd6;
+}
+[data-card='mint'] {
+  --card: #def3e5;
+}
+[data-card='sky'] {
+  --card: #e1edfb;
+}
+[data-card='lavender'] {
+  --card: #ebe6fb;
+}
+
+:root[data-theme='dark'] {
+  [data-card] {
+    --ink-muted: #b4b4ae;
+    --ink-subtle: #94948e;
+    --danger: #ff8787;
+    --sunken: rgb(255 255 255 / 0.07);
+    --hover: rgb(255 255 255 / 0.05);
+    --line: rgb(255 255 255 / 0.1);
+    --line-strong: rgb(255 255 255 / 0.38);
+  }
+  [data-card='rose'] {
+    --card: #3b2328;
+  }
+  [data-card='peach'] {
+    --card: #3b2a1e;
+  }
+  [data-card='sand'] {
+    --card: #36301c;
+  }
+  [data-card='mint'] {
+    --card: #1d3326;
+  }
+  [data-card='sky'] {
+    --card: #1c2b3e;
+  }
+  [data-card='lavender'] {
+    --card: #2b2542;
+  }
+}
+
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
@@ -66,15 +163,16 @@
   --color-list-pink: var(--list-pink);
   --color-list-teal: var(--list-teal);
 
-  --shadow-float: 0 6px 24px rgb(17 17 17 / 0.06);
-  --shadow-pop: 0 12px 32px rgb(17 17 17 / 0.1);
-  --shadow-modal: 0 24px 64px rgb(17 17 17 / 0.12);
-  --shadow-lift: 0 1px 3px rgb(17 17 17 / 0.08);
+  --shadow-float: 0 6px 24px rgb(var(--shadow-rgb) / 0.06);
+  --shadow-pop: 0 12px 32px rgb(var(--shadow-rgb) / 0.1);
+  --shadow-modal: 0 24px 64px rgb(var(--shadow-rgb) / 0.12);
+  --shadow-lift: 0 1px 3px rgb(var(--shadow-rgb) / 0.08);
 
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 
   --animate-pop-in: pop-in 160ms var(--ease-out-soft);
   --animate-fade-in: fade-in 160ms ease-out;
+  --animate-ring: ring 1.6s ease-in-out infinite;
 
   @keyframes pop-in {
     from {
@@ -85,6 +183,22 @@
   @keyframes fade-in {
     from {
       opacity: 0;
+    }
+  }
+  /* A bell that swings, then rests — attention without frenzy. */
+  @keyframes ring {
+    0%,
+    40%,
+    100% {
+      transform: rotate(0);
+    }
+    8%,
+    24% {
+      transform: rotate(14deg);
+    }
+    16%,
+    32% {
+      transform: rotate(-14deg);
     }
   }
 }

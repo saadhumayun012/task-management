@@ -1,6 +1,6 @@
 'use server'
 
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 
 import { requireUser } from '@/features/auth/server/session'
@@ -164,6 +164,29 @@ async function setDeleted(id: string, deleted: boolean): Promise<ActionResult> {
 
   if (updated.length === 0) return fail('Task not found')
 
+  refreshTaskViews()
+  return ok(undefined)
+}
+
+/** Gone for good: the task, its steps and its reminders (they cascade). */
+export async function deleteTaskForever(id: string): Promise<ActionResult> {
+  const user = await requireUser()
+  if (!idSchema.safeParse(id).success) return fail('Invalid request')
+
+  // Only from Trash: a live task always goes through the soft delete first.
+  const removed = await db
+    .delete(tasks)
+    .where(and(eq(tasks.id, id), eq(tasks.userId, user.id), isNotNull(tasks.deletedAt)))
+    .returning({ id: tasks.id })
+  if (removed.length === 0) return fail('Task not found')
+
+  refreshTaskViews()
+  return ok(undefined)
+}
+
+export async function emptyTrash(): Promise<ActionResult> {
+  const user = await requireUser()
+  await db.delete(tasks).where(and(eq(tasks.userId, user.id), isNotNull(tasks.deletedAt)))
   refreshTaskViews()
   return ok(undefined)
 }

@@ -3,6 +3,7 @@
 import { CalendarDays, X } from 'lucide-react'
 import { useId } from 'react'
 
+import { usePreferences } from '@/features/preferences/components/preferences-provider'
 import { shiftIsoDate } from '@/shared/lib/dates'
 import { Calendar, Popover } from '@/shared/ui'
 
@@ -20,15 +21,18 @@ type DatePillProps = {
 
 export function DatePill({ date, time, today, onChange }: DatePillProps) {
   const timeId = useId()
+  const { timeFormat, weekStartsOn } = usePreferences()
   const overdue = date !== null && date < today
   const label = date
-    ? [formatRelativeDate(date, today), time && formatTime(time)].filter(Boolean).join(', ')
+    ? [formatRelativeDate(date, today), time && formatTime(time, timeFormat)]
+        .filter(Boolean)
+        .join(', ')
     : 'Date'
 
   const quick = [
     { label: 'Today', value: today },
     { label: 'Tomorrow', value: shiftIsoDate(today, 1) },
-    { label: 'Next week', value: startOfNextWeek(today) },
+    { label: 'Next week', value: startOfNextWeek(today, weekStartsOn) },
   ]
 
   return (
@@ -63,6 +67,7 @@ export function DatePill({ date, time, today, onChange }: DatePillProps) {
           <div className="h-px bg-line" />
 
           <Calendar
+            weekStartsOn={weekStartsOn}
             value={date}
             today={today}
             onChange={(value) => onChange({ dueDate: value, dueTime: time })}

@@ -4,8 +4,10 @@ import { requireUser } from '@/features/auth/server/session'
 import { AppShell } from '@/features/navigation/components/app-shell'
 import { getNavPosition } from '@/features/navigation/server/get-nav-position'
 import { getReminderPulse } from '@/features/notifications/server/queries'
+import { getPreferences } from '@/features/preferences/server/get-preferences'
 import { TimeZoneSync } from '@/features/preferences/components/timezone-sync'
 import { getTimeZone } from '@/features/preferences/server/get-timezone'
+import { getTrashCount } from '@/features/tasks/server/trash'
 
 type Slots = {
   children: ReactNode
@@ -27,10 +29,19 @@ async function ProtectedShell({ children, modal }: Slots) {
     getNavPosition(),
     getTimeZone(),
   ])
-  const pulse = await getReminderPulse(user.id)
+  const [pulse, preferences, trashCount] = await Promise.all([
+    getReminderPulse(user.id),
+    getPreferences(user.id),
+    getTrashCount(user.id),
+  ])
 
   return (
-    <AppShell navPosition={navPosition} pulse={pulse}>
+    <AppShell
+      navPosition={navPosition}
+      pulse={pulse}
+      preferences={preferences}
+      trashCount={trashCount}
+    >
       <TimeZoneSync serverTimeZone={timeZone} />
       {children}
       {modal}

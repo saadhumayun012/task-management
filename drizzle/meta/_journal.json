@@ -15,6 +15,41 @@
       "when": 1796467457592,
       "tag": "0001_reminders_and_push",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796468729553,
+      "tag": "0002_preferences",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796471610977,
+      "tag": "0003_auto_delete",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796471612449,
+      "tag": "0004_drop_default_reminder",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796472808473,
+      "tag": "0005_task_color",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796539271281,
+      "tag": "0006_remove_web_push",
+      "breakpoints": true
     }
   ]
 }

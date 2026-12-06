@@ -5,12 +5,12 @@ import { sql } from 'drizzle-orm'
 import type { ListColor } from '@/features/tasks/types'
 import { db } from '@/server/db'
 import { userTimeZone } from '@/server/db/sql'
+import { toWallTime } from '@/shared/lib/dates'
 
 import type { InboxItem, ReminderPulse } from '../types'
 
 /**
  * Reminders that matter: this user's, on tasks still open, not cleared.
- * The inbox reads `remind_at` directly, so it never waits on the push dispatcher.
  */
 const isLive = (userId: string) => sql`
   t.user_id = ${userId}
@@ -53,6 +53,9 @@ export async function getInbox(userId: string): Promise<InboxItem[]> {
   }))
 }
 
+/** How far back an opening tab looks for reminders it hasn't told you about. */
+const FIRED_LOOKBACK = '7 days'
+
 export async function getReminderPulse(userId: string): Promise<ReminderPulse> {
   const [summary, latest] = await Promise.all([
     db.execute<{ unread: number; next_at: string | null }>(sql`
@@ -61,20 +64,37 @@ export async function getReminderPulse(userId: string): Promise<ReminderPulse> {
       from reminder r
       join task t on t.id = r.task_id
       where ${isLive(userId)}`),
-    db.execute<{ id: string; task_id: string; title: string }>(sql`
-      select r.id, t.id as task_id, t.title
+    db.execute<{
+      id: string
+      task_id: string
+      title: string
+      due_time: string | null
+      list_name: string | null
+      fired_at: string
+    }>(sql`
+      select r.id, t.id as task_id, t.title, t.due_time, l.name as list_name,
+             r.remind_at as fired_at
       from reminder r
       join task t on t.id = r.task_id
-      where ${isLive(userId)} and r.remind_at <= now()
+      left join list l on l.id = t.list_id
+      where ${isLive(userId)}
+        and r.remind_at <= now()
+        and r.remind_at > now() - ${FIRED_LOOKBACK}::interval
       order by r.remind_at desc
-      limit 1`),
+      limit 20`),
   ])
 
   const nextAt = summary[0]?.next_at
-  const last = latest[0]
   return {
     unread: summary[0]?.unread ?? 0,
     nextAt: nextAt ? new Date(nextAt).toISOString() : null,
-    latest: last ? { id: last.id, taskId: last.task_id, title: last.title } : null,
+    fired: latest.map((row) => ({
+      id: row.id,
+      taskId: row.task_id,
+      title: row.title,
+      dueTime: toWallTime(row.due_time),
+      listName: row.list_name,
+      firedAt: new Date(row.fired_at).toISOString(),
+    })),
   }
 }

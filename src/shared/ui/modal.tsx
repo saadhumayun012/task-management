@@ -5,7 +5,7 @@ import {
   createContext,
   use,
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useRef,
   type MouseEvent,
   type ReactNode,
@@ -37,13 +37,21 @@ type RouteModalProps = {
 export function RouteModal({ label, children, className }: RouteModalProps) {
   const router = useRouter()
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const cardRef = useRef<HTMLDivElement>(null)
 
   const close = useCallback(() => router.back(), [router])
 
-  useEffect(() => {
+  // Layout effect: Next hides a closed route instead of unmounting it, and the
+  // dialog must leave the top layer *before* it's hidden — then reopening
+  // runs this again, with fresh focus.
+  useLayoutEffect(() => {
     const dialog = dialogRef.current
     if (!dialog || dialog.open) return
     dialog.showModal()
+    // The browser would focus the first button (usually Close) and ring it.
+    // Start on the panel instead, unless a field asked for focus.
+    const preferred = dialog.querySelector<HTMLElement>('[data-autofocus]') ?? cardRef.current
+    preferred?.focus({ preventScroll: true })
 
     // Freeze the page behind the modal.
     const root = document.documentElement
@@ -51,6 +59,7 @@ export function RouteModal({ label, children, className }: RouteModalProps) {
     root.style.overflow = 'hidden'
     return () => {
       root.style.overflow = previous
+      dialog.close()
     }
   }, [])
 
@@ -75,8 +84,10 @@ export function RouteModal({ label, children, className }: RouteModalProps) {
       >
         <ModalCloseContext value={close}>
           <div
+            ref={cardRef}
+            tabIndex={-1}
             className={cn(
-              'w-full max-w-[600px] animate-pop-in rounded-3xl border border-line bg-surface shadow-modal max-sm:min-h-full max-sm:rounded-b-none',
+              'w-full max-w-[600px] animate-pop-in rounded-3xl border border-line bg-surface shadow-modal outline-none max-sm:min-h-full max-sm:rounded-b-none',
               className,
             )}
           >

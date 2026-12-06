@@ -3,9 +3,15 @@
 import { Bell, CalendarClock, Check, ChevronLeft } from 'lucide-react'
 import { useId, useState } from 'react'
 
+import { usePreferences } from '@/features/preferences/components/preferences-provider'
 import { Calendar, Popover, PopoverItem } from '@/shared/ui'
 
-import { describeReminder, reminderPresets, suggestReminderTime } from '../../lib/reminders'
+import {
+  describeReminder,
+  reminderPresets,
+  sameReminder,
+  suggestReminderTime,
+} from '../../lib/reminders'
 import type { IsoDate, Reminder, WallTime } from '../../types'
 import { Pill } from './pill'
 
@@ -18,13 +24,14 @@ type ReminderPillProps = {
 }
 
 export function ReminderPill({ reminder, dueDate, dueTime, today, onChange }: ReminderPillProps) {
+  const preferences = usePreferences()
   return (
     <Popover
       label="Reminder"
       trigger={(props) => (
         <Pill {...props} empty={!reminder}>
           <Bell aria-hidden />
-          {reminder ? describeReminder(reminder, today, dueTime) : 'Remind'}
+          {reminder ? describeReminder(reminder, today, preferences) : 'Remind'}
         </Pill>
       )}
     >
@@ -45,8 +52,10 @@ export function ReminderPill({ reminder, dueDate, dueTime, today, onChange }: Re
 }
 
 function ReminderMenu({ reminder, dueDate, dueTime, today, onChange }: ReminderPillProps) {
-  // Without a due date there's nothing to be "before" — go straight to picking a time.
-  const [picking, setPicking] = useState(!dueDate || reminder?.kind === 'at')
+  const preferences = usePreferences()
+  const [picking, setPicking] = useState(false)
+  // Counted from the moment the menu opens; it's only open for a moment.
+  const [presets] = useState(() => reminderPresets({ date: dueDate, time: dueTime }, preferences))
 
   if (picking) {
     return (
@@ -54,7 +63,7 @@ function ReminderMenu({ reminder, dueDate, dueTime, today, onChange }: ReminderP
         initial={reminder?.kind === 'at' ? reminder : null}
         fallbackDate={dueDate ?? today}
         today={today}
-        onBack={dueDate ? () => setPicking(false) : undefined}
+        onBack={() => setPicking(false)}
         onPick={onChange}
         onRemove={reminder ? () => onChange(null) : undefined}
       />
@@ -63,13 +72,13 @@ function ReminderMenu({ reminder, dueDate, dueTime, today, onChange }: ReminderP
 
   return (
     <div className="flex w-52 flex-col">
-      {reminderPresets(dueTime).map((preset) => {
-        const selected = reminder?.kind === 'before' && reminder.minutes === preset.minutes
+      {presets.map((preset) => {
+        const selected = sameReminder(reminder, preset.reminder)
         return (
           <PopoverItem
-            key={preset.minutes}
+            key={preset.key}
             selected={selected}
-            onSelect={() => onChange({ kind: 'before', minutes: preset.minutes })}
+            onSelect={() => onChange(preset.reminder)}
           >
             {preset.label}
             {selected ? <Check className="ml-auto size-4" aria-hidden /> : null}
@@ -94,7 +103,7 @@ type ReminderPickerProps = {
   initial: { date: IsoDate; time: WallTime } | null
   fallbackDate: IsoDate
   today: IsoDate
-  onBack?: () => void
+  onBack: () => void
   onPick: (reminder: Reminder) => void
   onRemove?: () => void
 }
@@ -108,9 +117,12 @@ function ReminderPicker({
   onRemove,
 }: ReminderPickerProps) {
   const timeId = useId()
+  const { morningTime, weekStartsOn } = usePreferences()
   const startDate = initial?.date ?? (fallbackDate < today ? today : fallbackDate)
   const [date, setDate] = useState(startDate)
-  const [time, setTime] = useState(initial?.time ?? suggestReminderTime(startDate, today))
+  const [time, setTime] = useState(
+    initial?.time ?? suggestReminderTime(startDate, today, morningTime),
+  )
 
   // Read once when the picker opens; it's only ever open for a moment.
   const [openedAt] = useState(Date.now)
@@ -119,18 +131,16 @@ function ReminderPicker({
 
   return (
     <div className="flex flex-col gap-2 p-1">
-      {onBack ? (
-        <button
-          type="button"
-          onClick={onBack}
-          className="flex h-7 cursor-pointer items-center gap-1 self-start rounded-md pr-2 text-[13px] text-ink-muted hover:text-ink [&_svg]:size-4"
-        >
-          <ChevronLeft aria-hidden />
-          Presets
-        </button>
-      ) : null}
+      <button
+        type="button"
+        onClick={onBack}
+        className="flex h-7 cursor-pointer items-center gap-1 self-start rounded-md pr-2 text-[13px] text-ink-muted hover:text-ink [&_svg]:size-4"
+      >
+        <ChevronLeft aria-hidden />
+        Back
+      </button>
 
-      <Calendar value={date} today={today} onChange={setDate} />
+      <Calendar value={date} today={today} onChange={setDate} weekStartsOn={weekStartsOn} />
 
       <div className="h-px bg-line" />
 

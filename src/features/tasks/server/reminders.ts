@@ -3,22 +3,21 @@ import 'server-only'
 import { sql } from 'drizzle-orm'
 
 import { db } from '@/server/db'
-import { userTimeZone } from '@/server/db/sql'
+import { userMorningTime, userTimeZone } from '@/server/db/sql'
 
-import { ALL_DAY_REMINDER_TIME } from '../lib/reminders'
 import type { Reminder } from '../types'
 
 /**
  * Reminder storage. Wall-clock → instant conversion happens in Postgres,
- * in the timezone saved in the user's settings, so the server, the
- * dispatcher and the browser all agree on when "9 AM" is.
+ * in the timezone saved in the user's settings, so the server and
+ * the browser agree on when "9 AM" is.
  */
 
 type Executor = Pick<typeof db, 'execute'>
 
-/** The instant a task falls due: its date + time (or the all-day anchor), in the user's zone. */
+/** The instant a task falls due: its date + time (or the user's morning time), in their zone. */
 const dueInstant = (userId: string) =>
-  sql`((t.due_date + coalesce(t.due_time, ${ALL_DAY_REMINDER_TIME}::time)) at time zone ${userTimeZone(userId)})`
+  sql`((t.due_date + coalesce(t.due_time, ${userMorningTime(userId)})) at time zone ${userTimeZone(userId)})`
 
 /** A task has one reminder in the UI; setting one replaces whatever was there. */
 export async function replaceReminder(
@@ -48,11 +47,7 @@ export async function replaceReminder(
     where t.id = ${taskId} and t.due_date is not null`)
 }
 
-/**
- * Keep "N min before" reminders attached to the due date after it moves.
- * A reminder moved into the past is marked sent, so it lands quietly in the
- * inbox instead of firing a push for something you just rescheduled.
- */
+/** Keep "N min before" reminders attached to the due date after it moves. */
 export async function syncRelativeReminders(executor: Executor, userId: string, taskId: string) {
   await executor.execute(sql`
     delete from reminder r using task t
@@ -67,7 +62,6 @@ export async function syncRelativeReminders(executor: Executor, userId: string, 
     )
     update reminder r
     set remind_at = next.at,
-        sent_at = case when next.at > now() then null else now() end,
         dismissed_at = null,
         updated_at = now()
     from next

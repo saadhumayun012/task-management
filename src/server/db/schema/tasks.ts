@@ -32,6 +32,18 @@ export const listColorEnum = pgEnum('list_color', [
   'teal',
 ])
 
+/** Soft card backgrounds a task can wear. Tokens again — see `[data-card]` in globals.css. */
+export const taskColorEnum = pgEnum('task_color', [
+  'rose',
+  'peach',
+  'sand',
+  'mint',
+  'sky',
+  'lavender',
+])
+
+export const timeFormatEnum = pgEnum('time_format', ['12h', '24h'])
+
 export const groupByEnum = pgEnum('group_by', ['day', 'week', 'month'])
 
 /* ───────────────────────── Lists ───────────────────────── */
@@ -70,6 +82,8 @@ export const tasks = pgTable(
     title: text('title').notNull(),
     notes: text('notes'),
     priority: priorityEnum('priority').notNull().default('none'),
+    /** Card background in lists. Null = plain. */
+    color: taskColorEnum('color'),
     /**
      * Date and time are stored apart on purpose: an all-day task has no
      * time, and a plain `date` never shifts when the user's timezone does.
@@ -122,16 +136,14 @@ export const reminders = pgTable(
     remindAt: timestamp('remind_at', { withTimezone: true }).notNull(),
     /** Kept so "30 min before" follows the task when its due time moves. */
     offsetMinutes: integer('offset_minutes'),
-    /** When the push went out. Null = not pushed yet (the in-app inbox doesn't wait for it). */
-    sentAt: timestamp('sent_at', { withTimezone: true }),
     /** Cleared from the notifications inbox. */
     dismissedAt: timestamp('dismissed_at', { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
-    index('reminder_due_idx')
+    index('reminder_live_idx')
       .on(t.remindAt)
-      .where(sql`${t.sentAt} is null`),
+      .where(sql`${t.dismissedAt} is null`),
     index('reminder_task_id_idx').on(t.taskId),
   ],
 )
@@ -151,5 +163,12 @@ export const userSettings = pgTable('user_settings', {
   /** 0 = Sunday … 6 = Saturday */
   weekStartsOn: integer('week_starts_on').notNull().default(1),
   groupBy: groupByEnum('group_by').notNull().default('day'),
+  timeFormat: timeFormatEnum('time_format').notNull().default('12h'),
+  /** Where new tasks go when no list is chosen. Null = Inbox. */
+  defaultListId: uuid('default_list_id').references(() => lists.id, { onDelete: 'set null' }),
+  /** Completed tasks move to Trash after this many days. Null = keep forever. */
+  autoDeleteDays: integer('auto_delete_days'),
+  /** When all-day tasks remind you, and when "tomorrow morning" snoozes end. */
+  morningTime: time('morning_time').notNull().default('09:00'),
   ...timestamps,
 })

@@ -16,10 +16,6 @@ const schema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
-  /** Web Push. All three or none: without them, reminders stay in-app. */
-  VAPID_PUBLIC_KEY: z.string().min(1).optional(),
-  VAPID_PRIVATE_KEY: z.string().min(1).optional(),
-  VAPID_SUBJECT: z.string().startsWith('mailto:').or(z.url()).optional(),
 })
 
 const parsed = schema.safeParse(process.env)
@@ -30,13 +26,3 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data
-
-/** Web Push settings, or `null` when push isn't configured. */
-export const webPushConfig =
-  env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY
-    ? {
-        publicKey: env.VAPID_PUBLIC_KEY,
-        privateKey: env.VAPID_PRIVATE_KEY,
-        subject: env.VAPID_SUBJECT ?? 'mailto:admin@localhost',
-      }
-    : null

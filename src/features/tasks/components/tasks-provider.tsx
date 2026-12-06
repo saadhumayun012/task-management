@@ -7,25 +7,25 @@ import {
   useCallback,
   useMemo,
   useOptimistic,
-  useState,
   type ReactNode,
 } from 'react'
 
-import { createTask, setTaskCompleted } from '../server/actions'
+import { toast } from '@/shared/lib/toast'
+
+import { deleteTask, restoreTask, setTaskCompleted } from '../server/actions'
 import type { IsoDate, ListSummary, TaskItem } from '../types'
-import type { CreateTaskInput } from '../lib/schemas'
 
 type Mutation =
-  { type: 'add'; task: TaskItem } | { type: 'complete'; id: string; completedAt: string | null }
+  { type: 'complete'; id: string; completedAt: string | null } | { type: 'remove'; id: string }
 
 function reduce(tasks: TaskItem[], mutation: Mutation): TaskItem[] {
   switch (mutation.type) {
-    case 'add':
-      return [...tasks, mutation.task]
     case 'complete':
       return tasks.map((t) =>
         t.id === mutation.id ? { ...t, completedAt: mutation.completedAt } : t,
       )
+    case 'remove':
+      return tasks.filter((t) => t.id !== mutation.id)
   }
 }
 
@@ -33,10 +33,9 @@ type TasksContextValue = {
   tasks: TaskItem[]
   lists: ListSummary[]
   today: IsoDate
-  error: string | null
-  dismissError: () => void
-  addTask: (input: Omit<CreateTaskInput, 'id'>) => void
   toggleTask: (task: TaskItem) => void
+  /** Moves the task to Trash, with an Undo toast. */
+  removeTask: (task: TaskItem) => void
 }
 
 const TasksContext = createContext<TasksContextValue | null>(null)
@@ -48,43 +47,18 @@ type TasksProviderProps = {
   children: ReactNode
 }
 
+const reportFailure = (result: { ok: boolean; error?: string }) => {
+  if (!result.ok) toast({ message: result.error ?? 'Couldn’t save', tone: 'danger' })
+  return result.ok
+}
+
 /**
- * Client-side home of the task data. Mutations show instantly (optimistic)
+ * Client-side home of the task data. Changes show instantly (optimistic)
  * and reconcile when the server's fresh render arrives; on failure the
  * optimistic state simply falls away and a message is shown.
  */
 export function TasksProvider({ tasks, lists, today, children }: TasksProviderProps) {
   const [optimisticTasks, apply] = useOptimistic(tasks, reduce)
-  const [error, setError] = useState<string | null>(null)
-
-  const addTask = useCallback<TasksContextValue['addTask']>(
-    (input) => {
-      const id = crypto.randomUUID()
-      const list = lists.find((l) => l.id === input.listId) ?? null
-      startTransition(async () => {
-        apply({
-          type: 'add',
-          task: {
-            id,
-            title: input.title,
-            priority: input.priority ?? 'none',
-            dueDate: input.dueDate ?? null,
-            dueTime: input.dueTime ?? null,
-            recurrence: null,
-            completedAt: null,
-            list,
-            stepsDone: 0,
-            stepsTotal: 0,
-            hasReminder: false,
-            pending: true,
-          },
-        })
-        const result = await createTask({ ...input, id })
-        if (!result.ok) setError(result.error)
-      })
-    },
-    [apply, lists],
-  )
 
   const toggleTask = useCallback<TasksContextValue['toggleTask']>(
     (task) => {
@@ -95,24 +69,29 @@ export function TasksProvider({ tasks, lists, today, children }: TasksProviderPr
           id: task.id,
           completedAt: completed ? new Date().toISOString() : null,
         })
-        const result = await setTaskCompleted({ id: task.id, completed })
-        if (!result.ok) setError(result.error)
+        reportFailure(await setTaskCompleted({ id: task.id, completed }))
+      })
+    },
+    [apply],
+  )
+
+  const removeTask = useCallback<TasksContextValue['removeTask']>(
+    (task) => {
+      startTransition(async () => {
+        apply({ type: 'remove', id: task.id })
+        if (!reportFailure(await deleteTask(task.id))) return
+        toast({
+          message: 'Moved to Trash',
+          action: { label: 'Undo', onClick: () => void restoreTask(task.id) },
+        })
       })
     },
     [apply],
   )
 
   const value = useMemo<TasksContextValue>(
-    () => ({
-      tasks: optimisticTasks,
-      lists,
-      today,
-      error,
-      dismissError: () => setError(null),
-      addTask,
-      toggleTask,
-    }),
-    [optimisticTasks, lists, today, error, addTask, toggleTask],
+    () => ({ tasks: optimisticTasks, lists, today, toggleTask, removeTask }),
+    [optimisticTasks, lists, today, toggleTask, removeTask],
   )
 
   return <TasksContext value={value}>{children}</TasksContext>

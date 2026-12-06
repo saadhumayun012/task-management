@@ -1,10 +1,11 @@
 'use client'
 
-import { Bell, Flag } from 'lucide-react'
+import { Bell, Flag, Trash2 } from 'lucide-react'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
 import { routes } from '@/config/routes'
+import { usePreferences } from '@/features/preferences/components/preferences-provider'
 import { cn } from '@/shared/lib/cn'
 
 import { taskMetaParts } from '../lib/format'
@@ -21,17 +22,22 @@ type TaskRowProps = {
 }
 
 export function TaskRow({ task, withDate, compact = false }: TaskRowProps) {
-  const { today, toggleTask } = useTasks()
+  const { today, toggleTask, removeTask } = useTasks()
   const done = Boolean(task.completedAt)
   const overdue = !done && task.dueDate !== null && task.dueDate < today
-  const meta = taskMetaParts(task, today, withDate || overdue)
+  const { timeFormat } = usePreferences()
+  const meta = taskMetaParts(task, today, withDate || overdue, timeFormat)
 
   return (
     <li
+      data-card={task.color ?? undefined}
       className={cn(
-        'group/row -mx-2 flex items-start gap-3.5 rounded-xl px-2 transition-[background-color,opacity] duration-150 hover:bg-hover/70',
-        compact ? 'py-1.5' : 'py-2.5',
-        task.pending && 'opacity-60',
+        'group/row flex items-start gap-3.5 transition-[background-color,box-shadow,opacity] duration-150',
+        task.color
+          ? // A card: same left edge as plain rows, a little air around it.
+            cn('-mx-3 my-1 rounded-2xl px-3 hover:shadow-lift', done && 'opacity-70')
+          : '-mx-2 rounded-xl px-2 hover:bg-hover/70',
+        compact ? 'py-1.5' : task.color ? 'py-3' : 'py-2.5',
       )}
     >
       <span className={cn(compact ? 'pt-0.5' : 'pt-px')}>
@@ -73,15 +79,26 @@ export function TaskRow({ task, withDate, compact = false }: TaskRowProps) {
           </span>
         ) : null}
       </RowBody>
+
+      <button
+        type="button"
+        aria-label={`Delete “${task.title}”`}
+        title="Delete"
+        onClick={() => removeTask(task)}
+        className={cn(
+          'flex size-7 shrink-0 cursor-pointer items-center justify-center self-center rounded-full text-ink-subtle/70 transition-colors duration-150 hover:bg-line/70 hover:text-danger',
+        )}
+      >
+        <Trash2 className="size-[15px]" aria-hidden />
+      </button>
     </li>
   )
 }
 
 const BODY_CLASS = 'flex min-w-0 flex-1 flex-col gap-0.5 outline-none'
 
-/** The clickable part of a row; unsaved (optimistic) rows aren't openable yet. */
+/** The clickable part of a row: opens the task. */
 function RowBody({ task, children }: { task: TaskItem; children: ReactNode }) {
-  if (task.pending) return <div className={BODY_CLASS}>{children}</div>
   return (
     <Link
       href={routes.task(task.id)}

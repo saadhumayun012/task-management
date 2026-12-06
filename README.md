@@ -17,19 +17,17 @@ npm run dev                   # http://localhost:3000 → create your account
 
 After your account exists, set `ALLOW_SIGN_UP=false` in `.env`. This is a single-owner app.
 
-### Reminders and push notifications
+### Reminders
 
-Reminders always appear in the in-app inbox (the bell), and open tabs update live. To also get
-**system notifications when the app is closed**, add Web Push keys to `.env`:
+Reminders work **while the app is open in a browser tab** (a background tab is fine):
 
-```bash
-npx web-push generate-vapid-keys   # → VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY
-```
+- When one is due, an **alarm rings** (Chime, Alarm clock or Bell, 30 s up to "until stopped")
+  and a card appears with Snooze / Done / Stop.
+- A **desktop notification** shows too, if allowed in Settings → Reminders.
+- Nothing runs when the tab or browser is closed. Reminders that went off meanwhile wait in the
+  bell inbox, and the next time you open the app it tells you how many you missed.
 
-Then turn on **Alerts on this device** in Notifications. A small dispatcher started from
-`src/instrumentation.ts` checks for due reminders every 15 s, so the app must run as a long-lived
-Node server (`next start`, Docker, a VM) — not serverless. Browsers only allow push on HTTPS or
-`localhost`, so serve the app over HTTPS when other devices on the network use it.
+Browsers only play sound after you've clicked or typed on the page once.
 
 ## Scripts
 
@@ -59,10 +57,12 @@ src/
 ├── features/
 │   ├── auth/                 Session helpers, auth forms, browser client
 │   ├── navigation/           Floating pill nav, movable position (top/bottom/left/right)
-│   ├── notifications/        Inbox, bell, live reminder watcher, Web Push + dispatcher
-│   ├── preferences/          Timezone sync (server needs to know the user's "today")
+│   ├── notifications/        Inbox, bell, reminder watcher, alarm sound, desktop notifications
+│   ├── lists/                Create, rename, recolour and delete lists
+│   ├── settings/             The Settings modal (sections compose other features' controls)
+│   ├── preferences/          Account preferences, theme, timezone sync
 │   └── tasks/
-│       ├── components/       Client UI: rows, groups, quick add, tiles
+│       ├── components/       Client UI: rows, groups, tiles, trash
 │       ├── screens/          Server components that load data and lay out a page
 │       ├── server/           queries.ts (reads) · actions.ts (mutations) — server-only
 │       ├── lib/              Pure logic: grouping, natural-language parser, schemas
@@ -70,7 +70,7 @@ src/
 │
 ├── shared/
 │   ├── ui/                   Design-system primitives (Button, IconButton, Segmented…)
-│   ├── hooks/                useHotkey, useDismiss
+│   ├── hooks/                useDismiss
 │   └── lib/                  cn, dates, action results, toast store
 │
 ├── server/
@@ -78,7 +78,7 @@ src/
 │   └── auth/                 Better Auth instance + new-user provisioning
 │
 ├── config/                   Validated env, routes, site metadata
-├── instrumentation.ts        Starts the reminder dispatcher with the server
+├── instrumentation.ts        Starts the hourly Trash housekeeping job
 └── proxy.ts                  Optimistic auth redirect (Next 16 "middleware")
 ```
 
@@ -95,7 +95,13 @@ src/
   semantic classes (`bg-canvas`, `text-ink-muted`), so dark mode is a token swap.
 - **Dates.** Due date (`date`) and time (`time`) are stored separately, so all-day tasks never
   shift with timezones. "Today" is computed in the user's timezone.
-- **Reminders.** "30 min before" is stored as an offset and follows the due date when it moves;
-  "pick a time" is a fixed moment. Wall-time → instant conversion happens in Postgres, in the
+- **Reminders.** Quick choices are counted from now ("In 30 min", "Tomorrow, 9 AM") and stored as
+  fixed moments; only "At due time" is stored as an offset, so it follows the task when it moves. Wall-time → instant conversion happens in Postgres, in the
   timezone from the user's settings.
-- **Pure logic is tested.** Grouping and the quick-add parser have unit tests next to them.
+- **Deleting.** Delete is a soft delete into Trash (restore or delete forever). An hourly job moves
+  completed tasks to Trash after the user's chosen period and purges Trash after 30 days.
+- **Two kinds of settings.** Account preferences (week start, time format, default list,
+  morning time, auto-delete) live in `user_settings`, so background jobs use them too. Device choices
+  (theme, nav position) live in cookies, so a phone and a desktop can differ. The theme is applied
+  by a tiny inline script before first paint, so there is no flash.
+- **Pure logic is tested.** Grouping and reminder presets have unit tests next to them.

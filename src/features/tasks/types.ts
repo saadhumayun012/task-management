@@ -4,6 +4,10 @@ export type Priority = (typeof PRIORITIES)[number]
 export const LIST_COLORS = ['gray', 'blue', 'green', 'orange', 'purple', 'pink', 'teal'] as const
 export type ListColor = (typeof LIST_COLORS)[number]
 
+/** Card backgrounds, chosen so text on them stays clearly readable in both themes. */
+export const TASK_COLORS = ['rose', 'peach', 'sand', 'mint', 'sky', 'lavender'] as const
+export type TaskColor = (typeof TASK_COLORS)[number]
+
 export const GROUP_MODES = ['day', 'week', 'month'] as const
 export type GroupMode = (typeof GROUP_MODES)[number]
 
@@ -23,6 +27,7 @@ export type TaskItem = {
   id: string
   title: string
   priority: Priority
+  color: TaskColor | null
   dueDate: IsoDate | null
   dueTime: WallTime | null
   recurrence: string | null
@@ -32,8 +37,6 @@ export type TaskItem = {
   stepsTotal: number
   /** An upcoming reminder is set. */
   hasReminder: boolean
-  /** Client-only: true while the server hasn't confirmed it yet. */
-  pending?: boolean
 }
 
 export type TaskGroup = {
@@ -51,7 +54,7 @@ export type TaskStep = {
 }
 
 /** Everything the task editor shows. */
-export type TaskDetail = Omit<TaskItem, 'stepsDone' | 'stepsTotal' | 'hasReminder' | 'pending'> & {
+export type TaskDetail = Omit<TaskItem, 'stepsDone' | 'stepsTotal' | 'hasReminder'> & {
   notes: string | null
   reminder: Reminder | null
   steps: TaskStep[]
@@ -65,6 +68,7 @@ export type TaskFields = {
   notes: string | null
   listId: string | null
   priority: Priority
+  color: TaskColor | null
   dueDate: IsoDate | null
   dueTime: WallTime | null
 }
