@@ -23,6 +23,11 @@ const schema = z.object({
    * and only to the email your Resend account uses.
    */
   EMAIL_FROM: z.string().default('Task management <onboarding@resend.dev>'),
+  /**
+   * Vercel sends it with every Cron call (Authorization: Bearer …), so only
+   * Vercel can start the daily housekeeping. Not needed locally.
+   */
+  CRON_SECRET: z.string().min(32, 'CRON_SECRET must be at least 32 characters').optional(),
 })
 
 const parsed = schema.safeParse(process.env)

@@ -4,6 +4,8 @@
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return
+  // Vercel runs the same job from a Cron (vercel.json): no long-lived process there.
+  if (process.env.VERCEL) return
   const { startTrashPurge } = await import('@/features/tasks/server/trash')
   startTrashPurge()
 }

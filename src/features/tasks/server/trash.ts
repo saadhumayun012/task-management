@@ -66,10 +66,17 @@ export async function trashOldCompletedTasks(userId?: string) {
   `)
 }
 
-/** Hourly housekeeping: tidy completed tasks into Trash, then empty what has expired. */
+/** Housekeeping: tidy completed tasks into Trash, then empty what has expired. */
+export async function runTrashHousekeeping() {
+  await trashOldCompletedTasks()
+  await purgeExpiredTrash()
+}
+
+/**
+ * Hourly, inside a long-running server (local, or any host that keeps the
+ * process alive). On Vercel the process doesn't stay up, so a daily Vercel
+ * Cron calls /api/cron/trash instead (see vercel.json).
+ */
 export function startTrashPurge() {
-  startIntervalJob('trash-housekeeping', 60 * 60 * 1000, async () => {
-    await trashOldCompletedTasks()
-    await purgeExpiredTrash()
-  })
+  startIntervalJob('trash-housekeeping', 60 * 60 * 1000, runTrashHousekeeping)
 }
