@@ -4,7 +4,9 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: tasks
-      POSTGRES_PASSWORD: tasks
+      # From .env (git-ignored). Only read when the volume is first created;
+      # to change it later: ALTER USER tasks WITH PASSWORD '...' and update .env.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: tasks
     ports:
       # This computer only: other devices on the network can't reach the database.

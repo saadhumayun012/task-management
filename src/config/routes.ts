@@ -9,6 +9,7 @@ export const routes = {
   search: '/search',
   signIn: '/sign-in',
   signUp: '/sign-up',
+  forgotPassword: '/forgot-password',
 } as const
 
-export const publicRoutes: readonly string[] = [routes.signIn, routes.signUp]
+export const publicRoutes: readonly string[] = [routes.signIn, routes.signUp, routes.forgotPassword]

@@ -2,7 +2,6 @@
 
 import { ChevronsUpDown, Eye, EyeOff, LogOut, Monitor, Moon, Play, Square, Sun } from 'lucide-react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import { routes } from '@/config/routes'
@@ -365,14 +364,15 @@ export function ListsSection({ lists }: { lists: ListWithCount[] }) {
 }
 
 export function AccountSection({ name, email }: { name: string; email: string }) {
-  const router = useRouter()
   const [leaving, setLeaving] = useState(false)
 
   async function signOut() {
     setLeaving(true)
     await authClient.signOut()
-    router.replace(routes.signIn)
-    router.refresh()
+    // A full page load, not a client navigation: Next keeps old pages' state
+    // around, which left the sign-in form filled in, this button stuck on
+    // "leaving" and Settings on this tab for whoever signs in next.
+    window.location.assign(routes.signIn)
   }
 
   return (

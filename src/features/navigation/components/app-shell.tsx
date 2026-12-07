@@ -10,7 +10,7 @@ import type { ShieldState } from '@/features/privacy/lib/shield'
 import type { ReminderPulse } from '@/features/notifications/types'
 import { PreferencesProvider } from '@/features/preferences/components/preferences-provider'
 import type { Preferences } from '@/features/preferences/lib/preferences'
-import { TourProvider } from '@/features/tour/components/tour-provider'
+import { TourProvider, useTour } from '@/features/tour/components/tour-provider'
 import { cn } from '@/shared/lib/cn'
 import { Toaster } from '@/shared/ui'
 
@@ -87,6 +87,7 @@ function Shell({
   // first paint after a reload. It stays rendered (Next validates every
   // segment), so its state, like an open editor, is there when it comes back.
   const { locked } = useShield()
+  const tour = useTour()
 
   return (
     <div className="min-h-dvh">
@@ -106,7 +107,10 @@ function Shell({
           dockLayout[position].toast,
         )}
       />
-      <NotificationPrompt className="right-5 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+4.5rem)] md:right-6 md:bottom-6" />
+      {/* One card at a time: the tour (or its offer) first. */}
+      {tour.active ? null : (
+        <NotificationPrompt className="right-5 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+4.5rem)] md:right-6 md:bottom-6" />
+      )}
       <ReminderWatcher pulse={pulse} />
       <ShieldLayer />
     </div>

@@ -16,6 +16,13 @@ const schema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
+  /** Resend (resend.com). Without it, emails are only printed in the dev terminal. */
+  RESEND_API_KEY: z.string().startsWith('re_').optional(),
+  /**
+   * Sender. Without your own domain, Resend only sends from its test address,
+   * and only to the email your Resend account uses.
+   */
+  EMAIL_FROM: z.string().default('Task management <onboarding@resend.dev>'),
 })
 
 const parsed = schema.safeParse(process.env)

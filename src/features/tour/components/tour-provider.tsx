@@ -9,14 +9,19 @@ import { useShield } from '@/features/privacy/components/shield-provider'
 import { TOUR_STEPS } from '../lib/steps'
 import { finishTour } from '../server/actions'
 import { Tour } from './tour'
+import { TourPrompt } from './tour-prompt'
 
-const TourContext = createContext<{ start: () => void }>({ start: () => {} })
+const TourContext = createContext<{ start: () => void; active: boolean }>({
+  start: () => {},
+  active: false,
+})
 
-/** Start the tour again (Settings). */
+/** Start the tour again (Settings); `active` while the tour or its offer is on screen. */
 export const useTour = () => use(TourContext)
 
 /**
- * Runs the welcome tour the first time, and again when asked.
+ * Offers the tour the first time (it never starts by itself), and runs it
+ * again when asked from Settings.
  * The user can use the app while it's open: when they go to another page
  * (tap +, close a modal), the tour jumps to the next stop on that page.
  */
@@ -24,7 +29,9 @@ export function TourProvider({ seen, children }: { seen: boolean; children: Reac
   const router = useRouter()
   const pathname = usePathname()
   const { locked } = useShield()
-  const [index, setIndex] = useState<number | null>(seen ? null : 0)
+  const [index, setIndex] = useState<number | null>(null)
+  // First visit: ask first. "Not now" then says where the tour lives.
+  const [prompt, setPrompt] = useState<'ask' | 'later' | null>(seen ? null : 'ask')
   const [lastPath, setLastPath] = useState(pathname)
 
   // Follow the user: on a new page, move to the next stop that lives there.
@@ -60,13 +67,27 @@ export function TourProvider({ seen, children }: { seen: boolean; children: Reac
   }
 
   function start() {
+    setPrompt(null)
     setIndex(0)
     open(routes.home)
   }
 
   return (
-    <TourContext value={{ start }}>
+    <TourContext value={{ start, active: prompt !== null || index !== null }}>
       {children}
+      {prompt === 'ask' && !locked ? (
+        <TourPrompt
+          kind="ask"
+          onStart={start}
+          onLater={() => {
+            setPrompt('later')
+            void finishTour()
+          }}
+        />
+      ) : null}
+      {prompt === 'later' && !locked ? (
+        <TourPrompt kind="later" onDone={() => setPrompt(null)} />
+      ) : null}
       {step && index !== null && !locked && pathname === step.path ? (
         <Tour
           key={index}

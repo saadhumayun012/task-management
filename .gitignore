@@ -44,3 +44,6 @@ next-env.d.ts
 
 # design references (local only)
 /docs
+
+# Database backups (npm run db:backup:neon): real data, never committed
+/backups

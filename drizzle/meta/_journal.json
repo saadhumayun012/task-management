@@ -106,6 +106,13 @@
       "when": 1796554325296,
       "tag": "0014_tour_seen",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796621253601,
+      "tag": "0015_email_codes_two_factor",
+      "breakpoints": true
     }
   ]
 }

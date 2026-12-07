@@ -25,8 +25,12 @@ export default function SignUpPage() {
 
   return (
     <>
-      <AuthHeader title="Create your space" subtitle="One account. Everything you need to do." />
-      <AuthForm mode="sign-up" canSignUp />
+      <AuthForm
+        mode="sign-up"
+        title="Create your space"
+        subtitle="One account. Everything you need to do."
+        canSignUp
+      />
     </>
   )
 }
