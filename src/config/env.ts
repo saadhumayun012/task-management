@@ -16,13 +16,18 @@ const schema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
-  /** Resend (resend.com). Without it, emails are only printed in the dev terminal. */
-  RESEND_API_KEY: z.string().startsWith('re_').optional(),
   /**
-   * Sender. Without your own domain, Resend only sends from its test address,
-   * and only to the email your Resend account uses.
+   * Gmail sends the email codes, to any address, no domain needed. Without
+   * these two, codes are only printed in the dev terminal.
+   * The app password comes from Google Account → Security → App passwords
+   * (needs 2-Step Verification); Google shows it with spaces, which are dropped.
    */
-  EMAIL_FROM: z.string().default('Task management <onboarding@resend.dev>'),
+  GMAIL_USER: z.email().optional(),
+  GMAIL_APP_PASSWORD: z
+    .string()
+    .transform((value) => value.replace(/\s/g, ''))
+    .pipe(z.string().length(16, 'GMAIL_APP_PASSWORD must be the 16-letter app password'))
+    .optional(),
   /**
    * Vercel sends it with every Cron call (Authorization: Bearer …), so only
    * Vercel can start the daily housekeeping. Not needed locally.

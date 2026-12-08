@@ -3,6 +3,7 @@
 import { Check, ChevronDown, X } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 
+import { routes } from '@/config/routes'
 import { cn } from '@/shared/lib/cn'
 import { Button, IconButton, TopLayer } from '@/shared/ui'
 
@@ -14,8 +15,22 @@ type Box = { top: number; left: number; width: number; height: number }
 const PAD = 6
 const GAP = 14
 const EDGE = 12
-/** How long to wait for the element (a modal may still be opening). */
+/**
+ * How long to look for the element once its page has loaded, before moving
+ * on (it may not exist on this screen size). The clock starts only when the
+ * page is ready: a modal from the server can take seconds to arrive on a
+ * cold start, and counting from the click skipped all its steps.
+ */
 const WAIT_MS = 2000
+/** Never wait longer than this in all, even if the page seems stuck. */
+const MAX_WAIT_MS = 15000
+
+/** The step's page is on screen and done loading (no skeleton left). */
+function pageReady(step: TourStep) {
+  const modal = document.querySelector('dialog[open]:not([data-shield])')
+  if (step.path !== routes.home && !modal) return false
+  return !document.querySelector('[aria-busy="true"]')
+}
 
 const find = (name: string) => document.querySelector<HTMLElement>(`[data-tour="${name}"]`)
 const findTarget = (step: TourStep) => find(step.target)
@@ -75,6 +90,7 @@ export function Tour({ step, number, total, onNext, onBack, onJump, onSkip, onCl
   })
   useEffect(() => {
     const started = performance.now()
+    let readyAt: number | null = null
     let scrolled = false
     let frame = 0
     let box: Box | null = null
@@ -83,7 +99,10 @@ export function Tour({ step, number, total, onNext, onBack, onJump, onSkip, onCl
       const el = findTarget(step)
       const rect = el?.getBoundingClientRect()
       if (!el || !rect || rect.width === 0) {
-        if (performance.now() - started > WAIT_MS) return skipRef.current()
+        const now = performance.now()
+        if (readyAt === null && pageReady(step)) readyAt = now
+        const gaveUp = readyAt !== null ? now - readyAt > WAIT_MS : now - started > MAX_WAIT_MS
+        if (gaveUp) return skipRef.current()
       } else {
         if (!scrolled) {
           el.scrollIntoView({ block: 'nearest' })
