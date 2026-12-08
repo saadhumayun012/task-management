@@ -137,6 +137,10 @@ export function CodeStep({
             </button>
           )}
         </div>
+        {/* Codes come from a plain Gmail address, which spam filters often catch. */}
+        <p className="mt-2 text-center text-[13px] text-ink-subtle">
+          Can’t find it? Check your spam folder too.
+        </p>
       </form>
     </>
   )
